@@ -55,6 +55,7 @@ export async function startGame(ctx) {
   let progress = null;     // progression de la campagne (sauvegardée sous la clé 'campagne')
 
   const ui = createUI(root, {
+    onChangeGame: ctx.horsLigne ? () => ctx.leave() : null,
     onCardDown, onRemove, onClear, onReady, onSpeed, onSkip, onMenu,
     onLobby: (k, v) => { session.setLobby({ [k]: v }); if (k === 'mapType') { renderer.setMap(previewMap(session.lobby)); renderer.setAnchorLeft(scene === 'defense'); renderer.resetView(); } },
     onZoom: f => renderer.zoomAt(f, canvas.clientWidth / 2, canvas.clientHeight / 2),
@@ -488,7 +489,7 @@ export async function startGame(ctx) {
   function onMenu() {
     const prev = panel;
     panel = 'pause';
-    const buttons = [{ label: 'Quitter le jeu', onClick: () => ctx.leave() }];
+    const buttons = [{ label: ctx.horsLigne ? 'Changer de jeu' : 'Quitter le jeu', onClick: () => ctx.leave() }];
     if (qinLand) buttons.push({ label: 'Abandonner (retour à Qin)', onClick: () => endLand(false, 0) });
     else if (ctx.isHost) buttons.push({ label: 'Menu principal', onClick: () => showTitle() });
     if (ctx.isHost && scene === 'camp' && progress && !qinLand) buttons.push({ label: 'Retour au camp', onClick: () => openCamp(campUI.hub) });

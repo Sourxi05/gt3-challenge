@@ -17,6 +17,8 @@ const CSS = `
 .nv-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:6px;padding:6px 8px;box-sizing:border-box;min-height:48px;
   background:linear-gradient(rgba(6,12,20,.88),rgba(6,12,20,.4));pointer-events:none;z-index:3}
 .nv-top>*{pointer-events:auto}
+.nv-top.nv-nav{z-index:7}.nv-top.nv-nav~.nv-panel{padding-top:56px}
+.nv-nav .nv-grow{pointer-events:none!important}
 .nv-top .nv-grow{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .nv-top .bt-btn{min-height:40px;padding:4px 10px}
 .nv-stat{font-weight:700;white-space:nowrap;padding:0 4px}
@@ -130,7 +132,8 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     root.appendChild(panelEl);
     return box;
   }
-  function setTop(parts) { top.replaceChildren(...parts); }
+  // Sur les menus, la barre du haut (« ← Jeu terrestre ») passe devant la fenêtre : sinon ses boutons ne répondent pas.
+  function setTop(parts) { top.replaceChildren(...parts); top.classList.toggle('nv-nav', parts[0].textContent.startsWith('←')); }
   function setBottom(parts) { bottom.replaceChildren(...parts); bottom.style.display = parts.length ? '' : 'none'; }
   function fsBtn() { return btn('⛶', () => toggleFullscreen && toggleFullscreen()); }
   function layout() { R.resize(); }
@@ -139,7 +142,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
   let menuBg = null;
   function home() {
     mode = 'menu'; B = null; game = null; sel = 0; clearLog();
-    setTop([btn('← Jeu terrestre', () => exit()), el('div', 'nv-grow'), fsBtn()]);
+    setTop([btn('← Jeu terrestre', () => exit()), ...(ctx && ctx.horsLigne ? [btn('Changer de jeu', () => ctx.leave())] : []), el('div', 'nv-grow'), fsBtn()]);
     setBottom([]);
     if (!menuBg) menuBg = { shot: CINES.salamine.shots[1], prep: null };
     panel('⚓ Batailles navales', box => {
