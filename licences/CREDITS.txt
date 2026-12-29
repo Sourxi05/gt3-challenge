@@ -1,0 +1,22 @@
+CRÉDITS ET LICENCES (à conserver avec le jeu)
+
+Moteur 3D : Three.js, licence MIT (vendor/LICENSE).
+Voiture : d'après « Car Concept » de Unity Fan, Eric Chadwick et Khronos, licence CC BY 4.0
+  https://creativecommons.org/licenses/by/4.0/ . Modèle modifié, logos retirés.
+Tracés : TUMFTM racetrack-database, licence LGPL-3.0. https://github.com/TUMFTM/racetrack-database
+Routes, bâtiments et tribunes : (c) contributeurs OpenStreetMap, en partie via Overture Maps, licence ODbL.
+  https://www.openstreetmap.org/copyright
+Relief : AWS Terrain Tiles (Mapzen et ses sources). https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Images du sol : contient des données Copernicus Sentinel modifiées, 2023-2024.
+Végétation : ESA WorldCover 2021, licence CC BY 4.0.
+Voies des stands de Spa, Silverstone, Magny-Cours et Le Mans, tracés de Paul Ricard et de Magny-Cours : (c) contributeurs OpenStreetMap, licence ODbL.
+Mécaniciens : Microsoft Rocketbox, (c) 2020 Microsoft, licence MIT (Rocketbox-MIT.txt). Modèle et mouvements allégés,
+  couleurs modifiées. https://github.com/microsoft/Microsoft-Rocketbox
+Étoiles : catalogue Hipparcos (XHIP), données préparées par d3-celestial, Copyright (c) 2015, Olaf Frohn,
+  licence BSD-3-Clause (d3-celestial-BSD.txt). https://github.com/ofrohn/d3-celestial
+Voie lactée : panorama ESO/S. Brunier (eso0932a), licence CC BY 4.0, image recadrée, contraste et luminosité modifiés.
+  https://www.eso.org/public/images/eso0932a/  https://creativecommons.org/licenses/by/4.0/
+Polices : Saira Condensed et Saira Extra Condensed, licence SIL OFL 1.1 (Saira-OFL.txt).
+
+Pilotes, marques et voitures fictifs. Musiques originales créées pour ce jeu.
+Le jeu n'est affilié à aucun circuit, championnat ou constructeur.

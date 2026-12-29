@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GT3 Challenge</title>
+<meta name="description" content="Jeu de course automobile 3D en français, pensé pour iPad. On pilote une GT3 contre 22 adversaires, avec dégâts visibles et arrêts aux stands, sur Spa-Francorchamps, Silverstone, Paul Ricard, Magny-Cours, la Nordschleife du Nürburgring et Le Mans, reconstruits à partir de données réelles. Course libre, campagne avec qualifications et points, essais libres. Simulation de course, racing game, circuit, style réaliste.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="shade"></div>
+<main id="ui"></main>
+<section id="hud" hidden>
+  <div id="tl"><div id="pos"><b id="p">–</b><span id="pn"></span></div><div id="lap"></div><ol id="tower"></ol></div>
+  <div id="tr"><dl id="times"></dl><svg id="map" width="196" height="196" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+  <div id="lights" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div id="tag" hidden><span></span><b><i></i></b></div>
+  <div id="radio" aria-live="polite" hidden></div><button id="rear" class="ctl">Derrière</button><div id="msg" aria-live="polite"></div><div id="corner"></div>
+  <div id="gauge"><div id="state"><p id="fuel" hidden></p><svg id="carst" viewBox="0 0 60 106" aria-hidden="true"><path d="M20 8h20l4 8H16Z"/><path d="M42 8h5v24h-7l-1-14Z"/><path d="M40 36h7v32h-7Z"/><path d="M40 72h7v22h-6l-2-9Z"/><path d="M21 86h18l3 10H18Z"/><path d="M20 72h-7v22h6l2-9Z"/><path d="M20 36h-7v32h7Z"/><path d="M18 8h-5v24h7l1-14Z"/><rect x="5" y="17" width="7" height="17"/><rect x="48" y="17" width="7" height="17"/><rect x="5" y="71" width="7" height="18"/><rect x="48" y="71" width="7" height="18"/><rect x="11" y="99" width="38" height="5"/></svg></div><div id="rev"><i></i></div><b id="gear">1</b><div><span id="spd">0</span><small>km/h</small></div></div>
+  <div id="zone"></div>
+  <div id="wheel"><svg viewBox="0 0 200 140"><path d="M100 12c-52 0-88 22-88 58s36 58 88 58 88-22 88-58-36-58-88-58Z" fill="none" stroke="currentColor" stroke-width="13"/><path d="M22 70h42l14 34h44l14-34h42" fill="none" stroke="currentColor" stroke-width="11"/><path d="M94 6h12v13H94z" fill="#e0261c"/></svg></div>
+  <button id="left" class="ctl" aria-label="Gauche"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button id="right" class="ctl" aria-label="Droite"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+  <button id="brake" class="ctl ped">Frein</button><button id="gas" class="ctl ped">Gaz</button>
+  <button id="dn" class="ctl sh" aria-label="Rapport inférieur">–</button><button id="up" class="ctl sh" aria-label="Rapport supérieur">+</button>
+  <nav id="tools"><button data-a="pit" id="pitb" aria-pressed="false">Stand</button><button data-a="pause">Pause</button><button data-a="cam">Caméra</button><button data-a="reset">Replacer</button><button data-a="end" id="endq" hidden>Terminer la séance</button></nav>
+</section>
+<section id="over" hidden></section>
+<section id="load"><h1>GT3 Challenge</h1><p id="lt">Chargement du jeu</p><div><i id="lb"></i></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
