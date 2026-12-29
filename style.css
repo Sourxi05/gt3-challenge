@@ -193,3 +193,4 @@ input[type=range]::-moz-range-track{height:10px;background:var(--ink)}input[type
 /* compte a rebours de reprise apres une pause */
 #cd{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:italic 800 clamp(120px,30vh,230px)/1 var(--h);color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 4px 26px rgba(0,0,0,.6);pointer-events:none}
 #cd[hidden]{display:none}
+.autres{align-self:flex-start;min-height:44px;display:flex;align-items:center;color:var(--mut);font-weight:700;text-decoration:none}
