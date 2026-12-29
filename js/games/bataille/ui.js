@@ -160,8 +160,11 @@ html.bt-noscroll,html.bt-noscroll body{overflow:hidden;overscroll-behavior:none}
 .bt-sheet .bt-end{display:flex;gap:8px;margin-top:14px}
 .bt-sheet .bt-end .bt-btn{flex:1;min-height:46px;font-size:16px}
 .bt-fs{position:absolute;right:10px;top:6px;z-index:4;width:40px;min-height:36px!important;padding:0!important;font-size:18px;opacity:.85}
+.bt-autrejeu{position:absolute;left:max(10px,env(safe-area-inset-left));top:6px;z-index:4;min-height:40px;display:none}
+.bt-hasbg .bt-autrejeu{display:block}.bt-full .bt-autrejeu{display:none}
 .bt-top .bt-btn{min-height:36px;padding:6px 12px}
 .bt-top .bt-menu{margin-right:46px}
+@media (max-width:520px){.bt-top{flex-wrap:wrap;padding-right:104px}.bt-top .bt-menu{position:absolute;right:56px;top:6px;margin:0}.bt-top .bt-grow{flex:1 1 100%;text-align:left;font-size:13px}}
 @media (max-width:700px){.bt-lvgrid{grid-template-columns:repeat(5,minmax(0,1fr))}.bt-portrait{width:84px;height:103px}.bt-say{font-size:15px}
   .bt-title h1{font-size:30px}.bt-box{padding:16px}}
 @media (max-width:560px){.bt-thead h2{display:none}.bt-thead{gap:8px}}
@@ -276,6 +279,8 @@ export function createUI(root, h) {
   const fsBtn = btn('⛶', 'bt-fs', () => h.onFullscreen && h.onFullscreen());
   fsBtn.title = 'Plein écran';
   root.append(bg, top, bottom, zoom, panel, toastEl, fsBtn);
+  // Site à plusieurs jeux : bouton visible sur tous les menus (en bataille, il est dans le menu ☰).
+  if (h.onChangeGame) root.append(btn('← Changer de jeu', 'bt-autrejeu', h.onChangeGame));
 
   let bgVariant = null, bgKey = '';
   function paintBg() {
