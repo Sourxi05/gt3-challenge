@@ -3,7 +3,6 @@ import * as T from '../vendor/three.module.js';
 import { canvas, tex, BRANDS } from './textures.js';
 import { Geo } from './world.js';
 import { CAR } from './physics.js';
-import { Cockpit } from './cockpit.js';
 import { skin, sheet, isSheet, SHEET, rimGeo, wingGeo, caliper, splitWing, neonMesh, NEOU, NEO, GLASS } from './garage.js';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,8 +80,7 @@ const NOISE = 'float h3(vec3 p){ p=fract(p*vec3(.1031,.1103,.0973)); p+=dot(p,p.
 export const FILL = { value: 0 };
 const DUMMY = new T.CubeTexture(), ZERO = new Array(8).fill(0);
 // variante reservee a la voiture du joueur : finitions de peinture, matieres des pieces et lumiere des neons
-const PFS = 'uniform float uFin,uCut; ' + NEO, PAINT = `
- if(vO.x<uCut&&vO.x>-.9&&vO.y>(abs(vO.z)>.78?.70:.775)) discard; // vue conducteur : l'habitacle detaille remplace le toit et les montants
+const PFS = 'uniform float uFin; ' + NEO, PAINT = `
  if(gK<1.5||gK>7.5&&gK<8.5&&uFin<-1.){ vec3 nv=normalize(vNormal), vd=normalize(vViewPosition); float nd=clamp(abs(dot(nv,vd)),0.,1.), fr=1.-nd, px=1./max(length(fwidth(vO)),1e-5);
   if(uFin<.5){} else if(uFin<1.5){ float s=h3(floor(vO*420.)), v=clamp(px/420.*1.6,0.,1.); gM=.62; gR=.30; cc=cc*1.12+.01; cc*=mix(1.,.72+.75*s*s,v); }
   else if(uFin<2.5){ gM=.30; gR=.26; vec3 t=.5+.5*cos(6.283*(fr*.9+vec3(.0,.33,.67))); cc=mix(cc*1.05,cc*.55+t*.42,.12+.55*fr*fr); }
@@ -98,7 +96,7 @@ const PFS = 'uniform float uFin,uCut; ' + NEO, PAINT = `
 `;
 export function carMat(o, phys) {
   const m = phys ? new T.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1 }) : new T.MeshStandardMaterial({ envMapIntensity: 1 }); m.U = { uLiv: { value: o.map }, uSec: { value: new T.Color(o.sec || '#ffffff') }, uBrk: { value: 0 }, uZ: { value: ZERO }, uWing: { value: 0 }, uSpl: { value: 0 }, uDyn: { value: DUMMY }, uDynOn: { value: 0 }, uFill: FILL };
-  if (o.perso) { m.U.uFin = { value: 0 }; m.U.uCut = { value: -9 }; Object.assign(m.U, o.neo); } const FS_ = o.perso ? FS + PFS : FS, MAP_ = o.perso ? MAP.replace(' if(vDm>.02){', () => PAINT + ' if(vDm>.02){') : MAP;
+  if (o.perso) { m.U.uFin = { value: 0 }; Object.assign(m.U, o.neo); } const FS_ = o.perso ? FS + PFS : FS, MAP_ = o.perso ? MAP.replace(' if(vDm>.02){', () => PAINT + ' if(vDm>.02){') : MAP;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, m.U); s.vertexShader = NOISE + VS + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + BEND);
     s.fragmentShader = NOISE + FS_ + s.fragmentShader.replace('#include <map_fragment>', () => MAP_).replace('#include <normal_fragment_maps>', `if(vDm>.015){ vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); vec3 q=vO*vec3(8.,11.,9.); float n0=n3(q); vec3 bn=vec3(n3(q+vec3(.3,0.,0.))-n0,n3(q+vec3(0.,.3,0.))-n0,n3(q+vec3(0.,0.,.3))-n0)*3.; normal=normalize(mix(normal,fn,min(.45,vDm))+bn*min(.75,vDm*1.5)); ${phys ? 'nonPerturbedNormal=normal;' : ''} }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gEm+(cc*.94+.012)*uFill*(.62+.38*vON.y)*clamp(.25+vAO,0.,1.);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (phys ? 'material.clearcoat=gCoat;' : 'material.roughness=mix(material.roughness,.13,gCoat*.85);'))
@@ -120,7 +118,7 @@ export class CarFleet {
     this.wm = wm; this.noWing = M(wingShadow()); const hide = M(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     this.v = cars.map((c, i) => { const id = lv(c.id), li = LIVERIES[id], G = K.sh[li[4]], o = D(new T.Group()), map = i ? livery(id, null, 1, world.renderer) : null, m = M(carMat({ map, sec: li[1], perso: !i, neo: this.neo }, q.coat && !i)), body = D(new T.Mesh(G.body[i ? 1 : 0], m)), glass = D(new T.Mesh(G.glass[i ? 1 : 0], i ? g2 : this.glassM)), sh = D(new T.Mesh(G.body[2], hide), true); glass.renderOrder = 4; o.add(body, glass, sh); let inner = null; if (!i) { inner = D(new T.Mesh(G.inner, m)); o.add(inner); if (dyn && q.coat) { m.U.uDyn.value = dyn; m.U.uDynOn.value = 1; } } add(o); return { o, body, glass, inner, sh, G, li, dv: -1, m, map, wa: 0, lod: i ? 1 : 0 }; });
     const gl = new T.BufferGeometry(); gl.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(n * 12), 3)); gl.setAttribute('aI', new T.Float32BufferAttribute(new Float32Array(n * 4), 1)); this.glow = add(D(new T.Points(gl, M(new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uH: { value: 800 }, uN: { value: 0 } }, vertexShader: 'attribute float aI; varying float vI; uniform float uH,uN; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; vI=aI; gl_PointSize=clamp(uH*(aI>0.?.55:.40)/-m.z,2.+uN*step(aI,-.01)*4.5,140.); }', fragmentShader: 'varying float vI; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),2.6)*abs(vI); vec3 c=vI>0.?vec3(1.,.95,.82):vec3(1.,.06,.03); gl_FragColor=vec4(c*a,a); }' }))))); this.glow.frustumCulled = false; this.glow.renderOrder = 5;
-    this.shape = SHAPES[LIVERIES[pick][4]]; this.ck = new Cockpit(world, this.shape.cab[0], this.skin, q); this.cockpit = this.ck.o; this.v[0].o.add(this.cockpit); this.cockpit.visible = false; this.v[0].m.U.uCut.value = -9; this.cutX = this.shape.cab[0] + .12;
+    this.cockpit = this.makeCockpit(M); this.v[0].o.add(this.cockpit); this.cockpit.visible = false;
     // pieces propres au joueur : roues, etriers, aileron et neons
     { const v = this.v[0], rm = this.rimM = M(carMat({ map: tx.white, perso: true, neo: NEOU() }, false)); this.rimM.U.uFin.value = 0; this.whP = add(D(new T.InstancedMesh(K.wheel[0], rm, 4), true)); this.bkP = add(D(new T.InstancedMesh(K.brake, rm, 4), false)); this.whP.frustumCulled = this.bkP.frustumCulled = false; v.wing = D(new T.Mesh(K.wheel[0], v.m), true); v.o.add(v.wing); v.body.geometry = splitWing(v.G.body[0]).body; v.sh.geometry = splitWing(v.G.body[2]).body; this.neon = add(neonMesh(this.neo)); this.mats.push(this.neon.material); this.dress(this.skin); }
     this.objs.forEach(o => world.night.wrap(o)); this.nt = 0;
@@ -128,12 +126,24 @@ export class CarFleet {
   }
   // applique une personnalisation ; appelee aussi en direct depuis l'atelier, ou seul ce qui a change est refait
   dress(s) {
-    const v = this.v[0], o = this.worn || {}, K = this.K, li = LIVERIES[this.pick], ch = (...k) => k.some(q => o[q] !== s[q]), paint = ch('a', 'b', 'c'); this.skin = this.worn = s; this.ck?.dress(s);
+    const v = this.v[0], o = this.worn || {}, K = this.K, li = LIVERIES[this.pick], ch = (...k) => k.some(q => o[q] !== s[q]), paint = ch('a', 'b', 'c'); this.skin = this.worn = s;
     if (paint || ch('pat', 'st')) { v.map?.dispose(); v.map = livery(this.pick, s, this.q.coat ? 2 : 1, this.w.renderer); v.m.U.uLiv.value = v.map; v.m.U.uSec.value.set(s.b); } v.m.U.uFin.value = s.fin;
     if (paint || ch('rim', 'rc', 'lip', 'tyr')) { if (this.rimG) this.rimG.dispose(); this.whP.geometry = this.rimG = rimGeo(K, s); } if (paint || ch('cal')) { if (this.calG) this.calG.dispose(); this.bkP.geometry = this.calG = caliper(K, s); }
     if (paint || ch('wing', 'wc', 'we')) { v.wingG?.dispose(); v.wingG = wingGeo(v.G.body[0], s, SHAPES[li[4]].f); v.wing.visible = !!v.wingG; if (v.wingG) v.wing.geometry = v.wingG; v.dv = -1; }
     const g = GLASS.find(e => e[0] === s.gl); this.glassM.color.set(g[2]); this.glassM.opacity = g[3]; const U = this.neo, n = ['non', 'fixe', 'respire', 'vague', 'chenille', 'duo', 'fondu', 'arc', 'frein', 'moteur'].indexOf(s.neon); U.uNm.value = n; U.uN1.value.set(s.n1); U.uN2.value.set(s.n2); this.neon.visible = n > 0;
   }
+  makeCockpit(M) {
+    const g = new T.Group(), G = new Geo(), K = [.018, .018, .02], S = this.shape = SHAPES[LIVERIES[this.pick][4]]; g.userData.dyn = true;
+    const xc = S.cab[0]; for (let k = 0; k < 10; k++) { const z = -.72 + k * .16; G.box(xc - .33, .60, z, .46, .17 + .05 * Math.exp(-(((z + .36) / .26) ** 2)), .161, 0, K); } G.box(xc - .62, .55, 0, .2, .19, 1.5, 0, [.012, .012, .013]);
+    const tube = (a, b, r, c = K) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = 7; for (let i = 0; i < n; i++) { const f = t => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t], w = Math.cos(i / n * 6.283) * r, y = Math.sin(i / n * 6.283) * r, w2 = Math.cos((i + 1) / n * 6.283) * r, y2 = Math.sin((i + 1) / n * 6.283) * r, A = f(0), B = f(1); G.quad([A[0], A[1] + y, A[2] + w], [B[0], B[1] + y, B[2] + w], [B[0], B[1] + y2, B[2] + w2], [A[0], A[1] + y2, A[2] + w2], undefined, c); } };
+    const cg = [.07, .072, .078]; for (const s of [1, -1]) { tube([xc - .05, .80, s * .80], [S.ws, S.top - .05, s * .60], .030); tube([S.ws, S.top - .05, s * .60], [S.ws - 1, S.top - .05, s * .55], .03); tube([xc - .75, .80, s * .80], [S.ws - .5, .80, s * .80], .035); tube([xc - .55, .42, s * .72], [S.ws - .6, .92, s * .70], .02, cg); } tube([S.ws, S.top - .035, .60], [S.ws, S.top - .035, -.60], .03); tube([S.ws - .05, S.top - .10, .56], [S.ws - .05, S.top - .10, -.56], .02, cg); G.box(S.ws + .10, S.top - .085, 0, .02, .05, .17, 0, [.02, .02, .022]);
+    const m = new T.Mesh(G.build(), M(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))); m.userData.dyn = true; g.add(m);
+    const w = this.sw = new T.Group(); w.userData.dyn = true; w.position.set(xc - .74, .83, -.36); const H = new Geo(), r = .145; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, b = (i + 1) / 28 * 6.283; if (Math.sin((a + b) / 2) > .86) continue; for (let k = 0; k < 6; k++) { const p = k / 6 * 6.283, q = (k + 1) / 6 * 6.283, f = (t, u) => { const R = r + Math.cos(u) * .017; return [Math.sin(u) * .017, Math.sin(t) * R * .82, Math.cos(t) * R]; }; H.quad(f(a, p), f(b, p), f(b, q), f(a, q), undefined, [.02, .02, .022]); } }
+    H.box(0, -.055, 0, .03, .11, .17, 0, [.03, .03, .033]); H.box(0, -.015, 0, .018, .03, .27, 0, [.03, .03, .033]); for (const [y, z, c] of [[.03, .07, [.7, .05, .04]], [.03, -.07, [.05, .4, .1]], [-.03, .07, [.75, .55, .03]], [-.03, -.07, [.06, .2, .7]]]) H.box(-.02, y, z, .012, .016, .016, 0, c); for (const s of [1, -1]) H.box(-.012, -.005, s * .15, .03, .05, .035, 0, [.05, .05, .055]);
+    const wm = new T.Mesh(H.build(), M(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))); wm.userData.dyn = true; w.add(wm); g.add(w);
+    const c = this.dashC = canvas(256, 128), t = this.dashT = tex(c, { rep: false }), sc = new T.Mesh(new T.PlaneGeometry(.116, .058), M(new T.MeshBasicMaterial({ map: t }))); sc.position.set(-.024, .004, 0); sc.rotation.y = -Math.PI / 2; sc.userData.dyn = true; w.add(sc); return g;
+  }
+  dash(c) { const x = this.dashC.getContext('2d'); x.fillStyle = '#05070a'; x.fillRect(0, 0, 256, 128); const r = c.rpm / 8300; for (let i = 0; i < 16; i++) { x.fillStyle = i / 16 < r ? i < 8 ? '#27c46a' : i < 13 ? '#e8b51a' : '#e3271c' : '#1a1e24'; x.fillRect(8 + i * 15, 6, 12, 14); } x.fillStyle = '#f4f4f0'; x.textAlign = 'center'; x.font = '900 76px Arial'; x.fillText(c.gear < 0 ? 'R' : c.gear, 128, 100); x.font = '700 34px Arial'; x.fillText(Math.abs(c.vx * 3.6) | 0, 48, 84); x.fillText(c.pos ? 'P' + c.pos : '', 208, 84); this.dashT.needsUpdate = true; }
   update(dt, al = 0, cam = null) {
     FILL.value = this.w.carFill || 0; const nt = this.nt = this.w.nt, hl = this.w.night.hl > .15 ? 1 : 0, t = this.w.trk, M = this.M, K = this.K, FA = K.FA, RA = K.RA, FAp = CAR.a, RAp = -CAR.b; let ka = 0, kb = 0, kp = 0; { const U = this.neo, c = this.cars[0]; this.time += dt; U.uNt2.value = this.time % 6283; U.uNi.value = U.uNm.value ? this.skin.nf * (.8 + .7 * nt) : 0; U.uNb.value += ((c.brk > .05 ? 1 : 0) - U.uNb.value) * .35; U.uNr.value += (Math.min(1, Math.max(0, (c.rpm - 1500) / 6800)) - U.uNr.value) * .3; } const gp_ = this.glow.geometry.attributes.position, gi = this.glow.geometry.attributes.aI;
     this.cars.forEach((c, i) => { const v = this.v[i], yaw = c.yaw + c.r * al, cy = Math.cos(yaw), sy = Math.sin(yaw), X = c.rx = c.x + (cy * c.vx - sy * c.vy) * al, Z = c.rz = c.z + (sy * c.vx + cy * c.vy) * al; c.ryaw = yaw;
@@ -150,6 +160,6 @@ export class CarFleet {
     this.whA.count = this.bk.count = ka; this.whB.count = kb; for (const w of [this.whA, this.whB, this.bk, this.whP, this.bkP, this.blobs]) w.instanceMatrix.needsUpdate = true; gp_.needsUpdate = gi.needsUpdate = true; this.glow.material.uniforms.uN.value = nt; if (cam) this.w.night.update(this.cars, cam, innerHeight);
   }
   damage(c, v) { const d = c.dmg, U = v.m.U, n = d ? d.ver : 0; if (v.dv === n && v.dd === d) return; v.dv = n; v.dd = d; U.uZ.value = d ? Array.from(d.z, v => v ** .72) : ZERO; U.uWing.value = d ? d.wing : 0; U.uSpl.value = d && d.split >= 1 ? 1 : 0; if (v.wing) v.wing.castShadow = this.q.shadow > 0 && !(d && d.wing >= 1); else v.sh.customDepthMaterial = d && d.wing >= 1 ? this.noWing : undefined; }
-  view(ck) { const v = this.v[0]; this.cockpit.visible = ck; v.m.U.uCut.value = ck ? this.cutX : -9; v.glass.visible = v.inner.visible = !ck; }
-  dispose() { this.v.forEach(v => v.map.dispose()); this.mats.forEach(m => m.dispose()); for (const w of [this.whA, this.whB, this.bk, this.whP, this.bkP, this.blobs]) w.dispose(); this.rimG.dispose(); this.calG.dispose(); this.v[0].wingG?.dispose(); this.neon.geometry.dispose(); this.blobs.geometry.dispose(); this.glow.geometry.dispose(); this.ck.dispose(); this.w.scene.remove(...this.objs); }
+  view(ck) { const v = this.v[0]; this.cockpit.visible = ck; v.glass.visible = v.inner.visible = !ck; }
+  dispose() { this.v.forEach(v => v.map.dispose()); this.mats.forEach(m => m.dispose()); for (const w of [this.whA, this.whB, this.bk, this.whP, this.bkP, this.blobs]) w.dispose(); this.rimG.dispose(); this.calG.dispose(); this.v[0].wingG?.dispose(); this.neon.geometry.dispose(); this.blobs.geometry.dispose(); this.glow.geometry.dispose(); this.dashT.dispose(); this.w.scene.remove(...this.objs); }
 }

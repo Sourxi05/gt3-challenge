@@ -193,7 +193,4 @@ input[type=range]::-moz-range-track{height:10px;background:var(--ink)}input[type
 /* compte a rebours de reprise apres une pause */
 #cd{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:italic 800 clamp(120px,30vh,230px)/1 var(--h);color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 4px 26px rgba(0,0,0,.6);pointer-events:none}
 #cd[hidden]{display:none}
-
-/* vue conducteur : vitesse et rapport se lisent sur le tableau de bord ; feux et messages passent sous le retroviseur */
-.dedans #lights{top:24%}.dedans.grid #msg{top:40%}
-@media(min-height:561px) and (min-width:481px){.dedans #gauge{background:none}.dedans #gauge>:not(#state){visibility:hidden}.dedans #carst{display:none!important}.dedans #fuel{display:none}}
+a.autres{display:flex;align-items:center;text-decoration:none;white-space:nowrap}.tete{align-items:flex-start;flex-wrap:nowrap}
