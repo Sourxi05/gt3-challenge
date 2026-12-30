@@ -12,6 +12,8 @@ Végétation : ESA WorldCover 2021, licence CC BY 4.0.
 Voies des stands de Spa, Silverstone, Magny-Cours et Le Mans, tracés de Paul Ricard et de Magny-Cours : (c) contributeurs OpenStreetMap, licence ODbL.
 Mécaniciens : Microsoft Rocketbox, (c) 2020 Microsoft, licence MIT (Rocketbox-MIT.txt). Modèle et mouvements allégés,
   couleurs modifiées. https://github.com/microsoft/Microsoft-Rocketbox
+Mains du pilote : WebXR Input Profiles, « generic-hand », (c) 2019 Amazon, licence MIT (WebXR-Input-Profiles-MIT.txt).
+  Maillage lissé, gants et pose modifiés. https://github.com/immersive-web/webxr-input-profiles
 Étoiles : catalogue Hipparcos (XHIP), données préparées par d3-celestial, Copyright (c) 2015, Olaf Frohn,
   licence BSD-3-Clause (d3-celestial-BSD.txt). https://github.com/ofrohn/d3-celestial
 Voie lactée : panorama ESO/S. Brunier (eso0932a), licence CC BY 4.0, image recadrée, contraste et luminosité modifiés.
