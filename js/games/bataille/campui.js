@@ -3,8 +3,9 @@
 
 import { UNITS, MAP_LABELS } from './rules.js';
 import { el, btn } from './ui.js';
-import { sprite, portrait, bust, PW, PH } from './sprites.js';
-import { paintScene, paintMapFrame, lightOf } from './backdrop.js';
+import { portraitLoop } from './cine3d.js';
+import { unitCard } from './land3d.js';
+import { runCine } from './cine3d.js';
 import {
   CAMPAIGN_TITLE, INTRO, EPILOGUE, INTRO2, EPILOGUE2, PARTS, PART2, CINEMAS, LEVEL_CINEMA, CHAPTERS, CHARACTERS, LEVELS, CAMP_DIFFICULTIES, BRANCHES, NODES,
   newProgress, levelOpen, nextLevel, finished, finishedAll, effects, battleBudget, foeBudget, nodeState, buy, resetTree, starText, nodeById,
@@ -42,8 +43,8 @@ export function createCampaignScreens(ui, h) {
         box.classList.add('bt-dlg');
         if (header) box.append(el('div', 'bt-ch', header));
         const row = el('div', 'bt-dlg-row');
-        const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; pc.className = 'bt-portrait';
-        pc.getContext('2d').drawImage(portrait(who, C.look), 0, 0);
+        const pc = document.createElement('canvas'); pc.width = 480; pc.height = 600; pc.className = 'bt-portrait';
+        portraitLoop(pc, who, () => pc.isConnected, 700 + text.length * 45);
         const right = el('div', 'bt-dlg-txt');
         right.append(el('div', 'bt-who', C.name), el('div', 'bt-role', C.title), el('p', 'bt-say', text));
         row.append(pc, right);
@@ -60,174 +61,10 @@ export function createCampaignScreens(ui, h) {
   }
 
 
-  // ---------- Cinématiques : tableaux peints qui bougent un peu, sous-titres en bas ----------
-  // Toucher l'image : sous-titre suivant. « Passer » : tout sauter.
+  // ---------- Cinématiques en 3D dessinée (cine3d.js) : toucher = suite, « Passer » = tout sauter ----------
   function cinema(key, done) {
-    const C = CINEMAS[key];
-    if (!C) { done(); return; }
-    let closed = false, raf = 0, si = 0, li = 0, t0 = performance.now(), lineT0 = t0, fade = 0, next = () => {};
-    const finish = () => { if (closed) return; closed = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey, true); done(); };
-    const onKey = ev => {
-      if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); finish(); }
-      else if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowRight') { ev.stopPropagation(); ev.preventDefault(); next(); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    ui.setBackdrop('night');
-    ui.showPanel(box => {
-      const head = el('div', 'bt-thead');
-      head.append(el('h2', null, '🎬 ' + C.title), btn('Passer ⏭', '', finish));
-      const wrap = el('div', 'bt-cine'), cv = document.createElement('canvas'), sub = el('div', 'bt-sub'), tag = el('div', 'bt-cine-tag');
-      wrap.append(cv, sub, tag);
-      box.append(head, wrap);
-      wrap.addEventListener('pointerup', ev => { if (ev.button === 0 || ev.pointerType !== 'mouse') next(); });
-      const statics = new Map();      // décor peint de chaque scène, refait si la taille change
-      let W = 0, H = 0, dpr = 1;
-      const durOf = txt => Math.max(4.2, 1.6 + txt.length * 0.055);
-      const scene = () => C.scenes[si];
-      function showLine() {
-        const sc = scene();
-        sub.style.opacity = '0';
-        setTimeout(() => { if (!closed) { sub.textContent = sc.text[li] || ''; sub.style.opacity = '1'; } }, fade ? 0 : 120);
-        tag.textContent = `${si + 1} / ${C.scenes.length}`;
-        lineT0 = performance.now();
-      }
-      // next : sous-titre suivant, sinon scène suivante (fondu au noir), sinon fin.
-      next = () => {
-        if (closed) return;
-        if (li < scene().text.length - 1) { li++; showLine(); return; }
-        if (si >= C.scenes.length - 1) { finish(); return; }
-        fade = performance.now();
-      };
-      function size() {
-        const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500;
-        dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (w !== W || h !== H) { W = w; H = h; statics.clear(); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
-      }
-      function staticOf(k) {
-        let c = statics.get(k);
-        if (!c) { c = document.createElement('canvas'); paintScene(c, W, H, C.scenes[k]); statics.set(k, c); }
-        return c;
-      }
-      // Particules fixées une fois pour toutes (mêmes positions à chaque lecture).
-      const R = (() => { let a = 99; return () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296); })();
-      const parts = Array.from({ length: 90 }, () => [R(), R(), R(), R()]);
-      function frame(now) {
-        if (closed || !cv.isConnected) { closed = true; window.removeEventListener('keydown', onKey, true); return; }
-        size();
-        const g = cv.getContext('2d'), sc = scene(), t = (now - t0) / 1000, total = sc.text.reduce((a, x) => a + durOf(x), 0);
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-        if (sc.map) {
-          // la seule animation vraiment continue : le front avance pendant toute la scène
-          const k = Math.min(1, Math.max(0, (t - 0.6) / Math.max(3.5, total * 0.85))), e = k * k * (3 - 2 * k);
-          const share = sc.map[0] + (sc.map[1] - sc.map[0]) * e;
-          paintMapFrame(g, W, H, share, t, sc.map[0], !!sc.fire);
-        } else {
-          // lent travelling avant sur le tableau
-          const z = 1.02 + 0.06 * Math.min(1, t / total), px = Math.sin(si * 2.1) * W * 0.015 * Math.min(1, t / total);
-          g.save(); g.translate(W / 2 + px, H / 2); g.scale(z, z); g.drawImage(staticOf(si), -W / 2, -H / 2, W, H); g.restore();
-          drawFx(g, sc, t);
-          drawWho(g, sc, t, z);
-        }
-        // bandeau sombre sous les sous-titres
-        const bg = g.createLinearGradient(0, H * 0.7, 0, H);
-        bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, 'rgba(0,0,0,.75)');
-        g.fillStyle = bg; g.fillRect(0, H * 0.7, W, H * 0.3);
-        if (!sc.map) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H * 0.055); g.fillRect(0, H * 0.945, W, H * 0.06); }    // bandes de cinéma
-        // fondu au noir entre deux scènes
-        if (fade) {
-          const f = (now - fade) / 900;
-          if (f >= 0.5 && si < C.scenes.length - 1 && fade > 0 && !frame.switched) { si++; li = 0; t0 = now; frame.switched = true; showLine(); prefetch(); }
-          g.fillStyle = `rgba(0,0,0,${f < 0.5 ? f * 2 : Math.max(0, 2 - f * 2)})`; g.fillRect(0, 0, W, H);
-          if (f >= 1) { fade = 0; frame.switched = false; }
-        } else if ((now - lineT0) / 1000 > durOf(sc.text[li] || '')) next();     // le sous-titre suivant vient tout seul
-        raf = requestAnimationFrame(frame);
-      }
-      // Personnage éclairé par la lumière de la scène (teinte, ombre du côté opposé, bas fondu dans le décor).
-      const lit = new Map();
-      function litBust(who, look, sc, flip) {
-        const key = who + '|' + si + '|' + flip;
-        let c = lit.get(key);
-        if (c) return c;
-        const src = bust(who, look), L = lightOf(sc);
-        c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
-        const x = c.getContext('2d');
-        if (flip) { x.translate(c.width, 0); x.scale(-1, 1); }
-        x.drawImage(src, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
-        x.globalCompositeOperation = 'source-atop';
-        const lg = x.createLinearGradient(flip ? c.width : 0, 0, flip ? 0 : c.width, 0);
-        lg.addColorStop(0, tint(L.light, 0.22)); lg.addColorStop(0.5, tint(L.light, 0.05)); lg.addColorStop(1, tint(L.shadow, 0.45));
-        x.fillStyle = lg; x.fillRect(0, 0, c.width, c.height);
-        x.globalCompositeOperation = 'destination-out';
-        const fg = x.createLinearGradient(0, c.height * 0.8, 0, c.height);
-        fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.85)');
-        x.fillStyle = fg; x.fillRect(0, c.height * 0.8, c.width, c.height * 0.2);
-        lit.set(key, c);
-        return c;
-      }
-      function tint(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
-      function drawWho(g, sc, t, z) {
-        const list = sc.who || [], L = lightOf(sc);
-        list.forEach(([who, side], i) => {
-          const Ch = CHARACTERS[who]; if (!Ch || !Ch.look) return;
-          // le personnage de gauche regarde vers la droite (vers le centre), celui de droite vers la gauche
-          const img = litBust(who, Ch.look, sc, side === 'g'), hh = H * 0.76, ww = hh * PW / PH;
-          const x = side === 'g' ? W * 0.2 : side === 'd' ? W * 0.8 : W * 0.5;
-          const b = 1 + 0.01 * Math.sin(t * 1.5 + i * 2), sway = Math.sin(t * 0.5 + i) * W * 0.004, par = (z - 1) * W * (side === 'g' ? -0.4 : side === 'd' ? 0.4 : 0);
-          const sh = g.createRadialGradient(x, H * 0.75, 0, x, H * 0.75, ww * 0.7);       // ombre douce derrière la silhouette
-          sh.addColorStop(0, tint(L.shadow, 0.45)); sh.addColorStop(1, tint(L.shadow, 0));
-          g.fillStyle = sh; g.fillRect(x - ww, H * 0.2, ww * 2, H * 0.8);
-          g.save(); g.translate(x + sway + par, H + H * 0.03); g.scale(1, b);
-          g.drawImage(img, -ww / 2, -hh, ww, hh); g.restore();
-        });
-      }
-      function drawFx(g, sc, t) {
-        const fx = sc.fx || [], hz = H * 0.56;
-        if (fx.includes('fire')) {
-          for (let i = 0; i < 14; i++) {
-            const x = W * (0.32 + i * 0.026), s = H * (0.05 + 0.03 * Math.sin(t * 7 + i * 1.3)) * (1 - Math.abs(i - 7) / 12);
-            const y = hz + H * 0.02;
-            g.fillStyle = 'rgba(230,80,20,.8)'; g.beginPath(); g.moveTo(x - s * 0.5, y); g.quadraticCurveTo(x - s * 0.3, y - s, x + Math.sin(t * 5 + i) * s * 0.2, y - s * 2); g.quadraticCurveTo(x + s * 0.3, y - s, x + s * 0.5, y); g.fill();
-            g.fillStyle = 'rgba(255,200,80,.85)'; g.beginPath(); g.arc(x, y - s * 0.4, s * 0.25, 0, Math.PI * 2); g.fill();
-          }
-          const gl = g.createRadialGradient(W / 2, hz, 0, W / 2, hz, W * 0.5);
-          gl.addColorStop(0, `rgba(255,110,30,${0.18 + 0.06 * Math.sin(t * 6)})`); gl.addColorStop(1, 'rgba(255,80,20,0)');
-          g.fillStyle = gl; g.fillRect(0, 0, W, H);
-        }
-        if (fx.includes('embers') || fx.includes('fire')) for (const [a, b, c] of parts.slice(0, 50)) {
-          const life = (t * (0.08 + c * 0.1) + b) % 1, x = W * (0.25 + a * 0.5) + Math.sin(t * 2 + a * 9) * 12, y = hz + H * 0.05 - life * H * 0.6;
-          g.fillStyle = `rgba(255,${150 + c * 80 | 0},60,${(1 - life) * 0.9})`; g.fillRect(x, y, 2.5, 2.5);
-        }
-        if (fx.includes('smoke')) for (const [a, b, c] of parts.slice(0, 12)) {
-          const life = (t * 0.03 + b) % 1, x = W * (0.2 + a * 0.6) + life * W * 0.08, y = hz - life * H * 0.4, r = H * (0.05 + life * 0.14);
-          const sg = g.createRadialGradient(x, y, 0, x, y, r); sg.addColorStop(0, `rgba(60,55,55,${0.3 * (1 - life)})`); sg.addColorStop(1, 'rgba(60,55,55,0)');
-          g.fillStyle = sg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-        }
-        if (fx.includes('snow')) { g.fillStyle = 'rgba(255,255,255,.85)'; for (const [a, b, c] of parts) { const y = ((t * (0.04 + c * 0.05) + b) % 1) * H, x = (a * W + Math.sin(t + c * 7) * 18) % W; g.beginPath(); g.arc(x, y, 1 + c * 2, 0, Math.PI * 2); g.fill(); } }
-        if (fx.includes('stars')) for (const [a, b, c] of parts.slice(0, 25)) { g.fillStyle = `rgba(255,255,240,${0.4 + 0.6 * Math.abs(Math.sin(t * (1 + c * 2) + a * 9))})`; g.fillRect(a * W, b * hz * 0.8, 2, 2); }
-        if (fx.includes('rays')) {
-          g.save(); g.globalCompositeOperation = 'lighter';
-          for (let i = 0; i < 4; i++) {
-            const x = W * (0.15 + i * 0.22), a = 0.06 + 0.04 * Math.sin(t * 0.8 + i * 1.7);
-            const rg = g.createLinearGradient(x, 0, x + W * 0.2, H); rg.addColorStop(0, `rgba(255,230,170,${a})`); rg.addColorStop(1, 'rgba(255,230,170,0)');
-            g.fillStyle = rg; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.06, 0); g.lineTo(x + W * 0.3, H); g.lineTo(x + W * 0.16, H); g.closePath(); g.fill();
-          }
-          g.restore();
-        }
-        if (fx.includes('banners')) for (let i = 0; i < 3; i++) {     // fanions qui flottent au vent
-          const x = W * (0.12 + i * 0.38), y = hz - H * 0.08, L = H * 0.09;
-          g.strokeStyle = '#2a1e14'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + L); g.lineTo(x, y - L * 0.2); g.stroke();
-          g.fillStyle = '#2f5fbf'; g.beginPath(); g.moveTo(x, y - L * 0.2);
-          for (let k = 0; k <= 6; k++) g.lineTo(x + k * L * 0.12, y - L * 0.2 + Math.sin(t * 4 + k * 0.9 + i) * L * 0.05 * k / 6);
-          for (let k = 6; k >= 0; k--) g.lineTo(x + k * L * 0.12, y + L * 0.25 + Math.sin(t * 4 + k * 0.9 + i) * L * 0.05 * k / 6);
-          g.closePath(); g.fill();
-        }
-      }
-      // le tableau suivant est peint à l'avance, pendant que celui-ci est à l'écran
-      function prefetch() { const k = si + 1; setTimeout(() => { if (!closed && W && k < C.scenes.length && !C.scenes[k].map) staticOf(k); }, 1500); }
-      showLine(); prefetch();
-      raf = requestAnimationFrame(frame);
-    }, true, 'full');
+    ui.hidePanel();
+    runCine(ui.root, key, () => { if (ui.root.isConnected) done(); });
   }
 
   // Les cinématiques déjà vues (bataille gagnée), à revoir depuis le camp.
@@ -466,8 +303,7 @@ export function createCampaignScreens(ui, h) {
           g.stroke(); g.setLineDash([]);
           g.globalAlpha = st === 'poor' ? 0.55 : 1;
           if (n.eff.unlock) {
-            const spr = sprite(n.eff.unlock, '#2f6fdf'), k = (r * 1.7) / Math.max(spr.width, spr.height);
-            g.drawImage(spr, x - spr.width * k / 2, y - spr.height * k * 0.62, spr.width * k, spr.height * k);
+            const q = r * 1.9; g.drawImage(unitCard(n.eff.unlock, '#2f6fdf'), x - q / 2, y - q / 2, q, q);
           } else {
             g.font = `${Math.round(r * 0.95)}px system-ui`; g.fillStyle = '#fff'; g.fillText(nodeIcon(n), x, y + 1);
           }
@@ -495,8 +331,7 @@ export function createCampaignScreens(ui, h) {
         const ico = el('div', 'bt-sico');
         if (n.eff.unlock) {
           const c = document.createElement('canvas'); c.width = c.height = 96;
-          const spr = sprite(n.eff.unlock, '#2f6fdf'), k = 96 / Math.max(spr.width, spr.height);
-          c.getContext('2d').drawImage(spr, (96 - spr.width * k) / 2, 96 - spr.height * k, spr.width * k, spr.height * k);
+          c.getContext('2d').drawImage(unitCard(n.eff.unlock, '#2f6fdf'), 0, 0, 96, 96);
           ico.append(c);
         } else ico.textContent = nodeIcon(n) || '★';
         const tt = el('div');

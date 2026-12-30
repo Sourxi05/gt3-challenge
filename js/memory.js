@@ -7,10 +7,12 @@ export class Memory {
     const b = this.read('gt3.records') || {}; for (const id of ids) { if (this.good(id, b[id])) this.best[id] = b[id]; const g = this.read('gt3.fantome.' + id); if (this.okG(id, g)) this.ghost[id] = g; }
     this.connect().catch(e => console.warn('records', e?.code || e));
   }
+  // relit le navigateur : le compte du joueur vient d'y deposer des records d'un autre appareil
+  reload() { const b = this.read('gt3.records') || {}; this.best = Object.assign(this.best, Object.fromEntries(this.ids.map(i => [i, this.good(i, b[i]) ? b[i] : undefined]))); for (const id of this.ids) { const g = this.read('gt3.fantome.' + id); if (this.okG(id, g)) this.ghost[id] = g; else delete this.ghost[id]; } }
   good(id, t) { return Number.isFinite(t) && t > this.min[id]; }
   okG(id, g) { return !!g && this.good(id, g.t) && typeof g.d === 'string' && g.n > 19; }
   read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
-  write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return this.local = false; } }
+  write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); window.compte?.touche(k); return true; } catch { return this.local = false; } }
   get safe() { return this.local || !!this.far; }
   // un nouveau temps ne remplace l'ancien que s'il est meilleur
   setBest(id, t) { if (!this.good(id, t) || this.best[id] && this.best[id] <= t) return false; this.best[id] = t; this.write('gt3.records', this.best); this.push(id); return true; }

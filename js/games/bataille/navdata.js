@@ -1,5 +1,5 @@
 // navdata.js — Mode « Batailles navales » : données (troupes, navires, civilisations, ères, batailles, doctrines).
-// Aucune logique de jeu ici : tout est décrit en données, lues par navsim.js (simulation), navart.js (dessin) et navgame.js (écrans).
+// Aucune logique de jeu ici : tout est décrit en données, lues par navsim.js (simulation), nav3d.js (dessin) et navgame.js (écrans).
 // Unités : 1 unité = 1 mètre (échelle de jeu), temps en secondes, vitesses en m/s « de jeu » (environ 2,5 fois la réalité
 // pour que les flottes se rencontrent en moins d'une minute).
 
@@ -69,7 +69,7 @@ export const WEAPONS = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// CIVILISATIONS : nom, palette de couleurs (navart.js), monnaie.
+// CIVILISATIONS : nom, palette de couleurs (props3d.js), monnaie.
 // ---------------------------------------------------------------------------------------------------------------
 export const CIVS = {
   egypte:      { n: 'Égypte', adj: 'égyptien', flag: '#2f6fbf', pal: { hull: '#c8a560', hull2: '#8f6a34', deck: '#b58a4a', acc: '#e8c04a', acc2: '#1f6fa8', acc3: '#b8402a', sail: '#efe6cf', sail2: '#b8402a', shield: ['#e8c04a', '#1f6fa8'] } },
@@ -119,7 +119,7 @@ export const CIVS = {
 // cover : protection des troupes (bastingages, boucliers, créneaux). exposed : part des tirs qui touchent les marins/rameurs.
 // crew : marins/rameurs. troops : troupes embarquées. guns : canons par flanc. weapons : armes de bord.
 // flags : unique, flag (navire amiral), fireship, straw, fireproof, stable, topheavy, paddle, capsize, terror, tower.
-// look : forme pour le dessin (navart.js).
+// look : forme pour le dessin (props3d.js).
 // ---------------------------------------------------------------------------------------------------------------
 const S = {};
 function ship(id, civ, o) { S[id] = { id, civ, armor: 0, oar: 0, sail: 0, rig: 'carre', turn: 40, draft: 1, ram: 0, cover: 0, exposed: 0.35, guns: 0, weapons: [], flags: [], stamina: 18, ...o, troops: o.troops || {} }; }
@@ -832,7 +832,7 @@ export const troopCount = d => Object.values(d.troops).reduce((a, b) => a + b, 0
 
 // Navires du joueur disponibles dans une bataille de campagne.
 // Taille réelle dans la simulation : les navires sont plus grands que leurs cotes historiques (len/beam),
-// pour que les batailles se voient mieux. Les dessins utilisent les cotes d'origine × VIS (navart.js), du même ordre.
+// pour que les batailles se voient mieux. Les dessins utilisent les cotes d'origine × VIS (props3d.js), du même ordre.
 // Les petits bateaux sont agrandis davantage (×2 pour une barque de 9 m) que les géants (×1,45 pour 120 m),
 // sinon les plus grands navires ne tiendraient plus sur les cartes.
 export const szOf = len => 1.35 + 14 / (len + 12);

@@ -2,8 +2,8 @@
 // Règle de sécurité : tout texte venant d'un joueur passe par textContent, jamais innerHTML.
 
 import { UNITS, UNIT_ORDER, BUDGET_LABELS, DIFFICULTY_LABELS, DEFENSE_MODES, DEFENSE_MODE_HINTS, MAP_TYPES, MAP_LABELS, MAP_HINTS, DEFENSE, GIANT_MAPS, dps } from './rules.js';
-import { sprite, spriteSkin } from './sprites.js';
-import { paintBackdrop } from './backdrop.js';
+import { unitCard, skin3D } from './land3d.js';
+import { backdrop } from './cine3d.js';
 
 const CSS = `
 .bt-root{position:absolute;inset:0;overflow:hidden;background:#121820;color:#f4ead6;
@@ -14,7 +14,7 @@ const CSS = `
 html.bt-noscroll,html.bt-noscroll body{overflow:hidden;overscroll-behavior:none}
 .bt-root:-webkit-full-screen{width:100%;height:100%}
 .bt-root canvas{position:absolute;left:0;top:0;touch-action:none}
-.bt-root canvas.bt-bg{pointer-events:none}
+.bt-root canvas.bt-bg{pointer-events:none;width:100%;height:100%}
 .bt-serif,.bt-box h1,.bt-box h2,.bt-who,.bt-ch{font-family:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif}
 .bt-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;
   background:linear-gradient(rgba(14,10,6,.85),rgba(14,10,6,.45));min-height:44px;box-sizing:border-box;pointer-events:none}
@@ -49,7 +49,7 @@ html.bt-noscroll,html.bt-noscroll body{overflow:hidden;overscroll-behavior:none}
 .bt-cards::-webkit-scrollbar{display:none}
 .bt-card{flex:0 0 auto;width:54px;border-radius:10px;background:linear-gradient(rgba(64,52,38,.95),rgba(36,29,21,.95));padding:2px 2px 4px;text-align:center;
   cursor:pointer;touch-action:pan-x;border:2px solid rgba(232,192,104,.18);box-sizing:border-box}
-.bt-card canvas{position:static;display:block;margin:0 auto;width:34px;height:34px;pointer-events:none}
+.bt-card canvas{position:static;display:block;margin:0 auto;width:44px;height:44px;pointer-events:none}
 .bt-card.bt-sel{border-color:#ffd866;background:linear-gradient(#6a5434,#3e3122);box-shadow:0 0 10px rgba(255,210,100,.45)}
 .bt-card.bt-poor{opacity:.45}
 .bt-card .bt-nm{display:none}
@@ -224,12 +224,11 @@ export function createUI(root, h) {
   // Image et nom des cartes : redessinés quand l'apparence des troupes change (campagne de Qin).
   let cardSkin = null;
   function paintCards() {
-    if (cardSkin === spriteSkin() + '|' + UNITS.fantassin.name) return;
-    cardSkin = spriteSkin() + '|' + UNITS.fantassin.name;
+    if (cardSkin === skin3D() + '|' + UNITS.fantassin.name) return;
+    cardSkin = skin3D() + '|' + UNITS.fantassin.name;
     for (const type of UNIT_ORDER) {
       const c = cardEls[type], g = c._ic.getContext('2d'); g.clearRect(0, 0, 92, 92);
-      const spr = sprite(type, '#2f6fdf'), sc = 92 / Math.max(spr.width, spr.height);
-      g.drawImage(spr, (92 - spr.width * sc) / 2, 92 - spr.height * sc, spr.width * sc, spr.height * sc);
+      g.drawImage(unitCard(type, '#2f6fdf', undefined, 184), 0, 0, 92, 92);
       c._nm.textContent = UNITS[type].name;
     }
   }
@@ -282,29 +281,13 @@ export function createUI(root, h) {
   // Site à plusieurs jeux : bouton visible sur tous les menus (en bataille, il est dans le menu ☰).
   if (h.onChangeGame) root.append(btn('← Changer de jeu', 'bt-autrejeu', h.onChangeGame));
 
-  let bgVariant = null, bgKey = '';
-  function paintBg() {
-    if (!bgVariant) return;
-    const w = root.clientWidth, hh = root.clientHeight;
-    if (!w || !hh) return;
-    const key = bgVariant + w + 'x' + hh;
-    if (key === bgKey) return;
-    bgKey = key;
-    paintBackdrop(bg, w, hh, bgVariant);
-  }
+  let bgVariant = null;
   function setBackdrop(variant) {
     bgVariant = variant || null;
     bg.classList.toggle('bt-hidden', !bgVariant);
     root.classList.toggle('bt-hasbg', !!bgVariant);
-    if (bgVariant) paintBg();
+    if (bgVariant) { const v = bgVariant; backdrop(bg, v, () => bgVariant === v); }
   }
-  let bgPending = false;
-  const bgRO = new ResizeObserver(() => {
-    if (bgPending || !bgVariant) return;
-    bgPending = true;
-    requestAnimationFrame(() => { bgPending = false; paintBg(); });
-  });
-  bgRO.observe(root);
   function setFullscreen(available, on) {
     fsBtn.classList.toggle('bt-hidden', !available);
     fsBtn.textContent = on ? '🗗' : '⛶';
@@ -543,8 +526,9 @@ export function createUI(root, h) {
     return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
   }
 
-  function destroy() { bgRO.disconnect(); barRO.disconnect(); }
+  function destroy() { barRO.disconnect(); }
 
-  return { toast, setIdle, setBackdrop, setFullscreen, destroy, setPlacement, setBattle, showLobby, showTitle, showPanel, showWaiting, showResult, hidePanel, insets, isOverBottom,
+  const covered = () => !!bgVariant || !!root.querySelector(':scope > .cn');   // fond ou cinématique devant la carte : inutile de la dessiner
+  return { root, covered, toast, setIdle, setBackdrop, setFullscreen, destroy, setPlacement, setBattle, showLobby, showTitle, showPanel, showWaiting, showResult, hidePanel, insets, isOverBottom,
     get panelOpen() { return !panel.classList.contains('bt-hidden'); } };
 }

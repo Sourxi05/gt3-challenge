@@ -23,13 +23,13 @@ export class Session {
     this.trk = trk; this.mode = o.mode; this.laps = o.laps || 5; this.level = o.level || 'normal'; this.dur = o.duration || 600; this.events = [];
     const rnd = this.rnd = mulberry(o.seed ?? (Math.random() * 1e9 | 0)); this.time = 0; this.clock = 0; this.done = false; this.acc = 0; this.tick = 0; this.dmgMode = o.damage || 'non';
     this.brain = o.mode === 'libre' && !o.auto ? null : new Brain(trk, this.level); this.auto = !!o.auto;
-    const n = o.mode === 'libre' ? 1 : BOTS + 1; this.cars = [];
+    const n = o.net ? o.net.length : o.mode === 'libre' ? 1 : BOTS + 1; this.cars = []; this.net = o.net || null; // en ligne : 0 = joueur de cet appareil, les autres viennent du reseau (js/enligne.js)
     for (let id = 0; id < n; id++) {
-      const c = makeCar(id); c.assist = id ? .75 : (o.assist ?? .75); c.manual = id ? false : !!o.manual; c.name = id ? DRIVERS[id - 1][0] : (o.playerName || 'Vous'); c.nat = id ? DRIVERS[id - 1][1] : '';
+      const c = makeCar(id), P = o.net?.[id]; c.assist = id ? .75 : (o.assist ?? .75); c.manual = id ? false : !!o.manual; c.name = P ? P.nom : id ? DRIVERS[id - 1][0] : (o.playerName || 'Vous'); c.nat = id && !P ? DRIVERS[id - 1][1] : ''; if (P) { c.uid = P.uid; c.look = P.look; c.net = id > 0; }
       Object.assign(c, { lap: 0, prog: 0, best: 0, last: 0, lapT: 0, laps: 0, fin: 0, pen: 0, warn: 0, valid: true, offT: 0, ghost: false, sect: [0, 0, 0], bestAt: 0, pos: id + 1 }); this.pitInit(c); if (this.dmgMode !== 'non') c.dmg = newDamage();
       this.cars.push(c);
     }
-    this.D = this.cars.map(c => this.brain ? this.brain.driver(c, rnd) : null);
+    this.D = this.cars.map(c => this.brain && !c.net ? this.brain.driver(c, rnd) : null);
     if (o.skills && this.brain) o.skills.forEach((q, i) => { if (this.D[i]) this.D[i].skill = 1 + q * LEVELS[this.level].spread; });
     this.skills = this.D.map(d => d ? (d.skill - 1) / LEVELS[this.level].spread : 0);
     if (this.mode === 'course') {
@@ -66,6 +66,7 @@ export class Session {
     const go = this.phase !== 'grille';
     if (this.tick % 12 === 0) this.drafts();
     for (const c of cars) {
+      if (c.net) { this.remote(c, dt, go); continue; }
       const D = this.D[c.id], bot = c.id > 0 || this.auto || c.autop;
       if (bot && D) { if (!go || !this.botPit(c, D, cars, dt)) this.brain.drive(D, cars, dt, this.time, go); if (D.stuck > 7) this.reset(c); }
       else if (input) { input(c, dt, go); if (this.aidOn && go && !c.wait0) this.assistDrive(c, cars, dt);
@@ -77,9 +78,9 @@ export class Session {
       if (c.ghostT > 0) c.ghostT -= dt; c.hit *= .93;
       this.burn(c, dt); if (c.dmg && this.dmgOf(c) === 'complet') wear(c, dt, 'complet'); this.pitControls(c); step(c, trk, dt); this.pitStep(c, dt); this.track(c, dt); if (c.imp) { if (c.dmg && !c.stop && !c.fin) for (let k = 0; k < c.imp.length; k += 4) impact(c, c.imp[k], c.imp[k + 1], c.imp[k + 2], c.imp[k + 3], this.time, this.dmgOf(c), this.rnd); c.imp = null; }
     }
-    if (go) for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
+    if (go && this.touch !== false) for (let a = 0; a < (this.net ? 1 : cars.length); a++) for (let b = a + 1; b < cars.length; b++) {
       const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > 5 || Math.abs(A.z - B.z) > 5 || A.ghostT > 0 || B.ghostT > 0) continue;
-      const im = collide(A, B); if (im) { if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
+      const im = collide(A, B); if (im) { if (this.net) this.bump(B, im); else if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
     }
     if (this.bumped) this.grudge(); if (this.crash || this.mad) this.vendetta(dt);
     if (this.tick % 12 === 0) this.rank();

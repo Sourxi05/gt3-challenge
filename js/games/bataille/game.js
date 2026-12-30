@@ -2,8 +2,8 @@
 // Le solo est un hôte sans autre joueur : il passe par exactement le même code que le multijoueur.
 
 import { UNITS, UNIT_ORDER, TICK_MS, TICK_RATE, BATTLE_MAX_TICKS, BUDGETS, DEFENSE, GIANT_MAPS, STRATEGIES, generateMap, setUnitNames } from './rules.js';
-import { setSpriteSkin } from './sprites.js';
-import { QIN_UNIT_NAMES } from './qin.js';
+
+import { QIN_UNIT_NAMES } from './navcamp.js';
 // Nom de stratégie d'un bot → phrase pour le joueur (« ordre napoléonien : tireurs en longues rangées… »).
 const stratText = name => { const st = STRATEGIES.find(x => x.name === name); return st ? `« ${name} » : ${st.desc}` : `« ${name} »`; };
 const previewMap = l => generateMap(l.seed, l.mapType);
@@ -11,7 +11,7 @@ import { unitAt, spent, countUnits, canOrder, MAX_PATH } from './sim.js';
 import { loadProgress, levelParams, starsFor, recordWin, LEVELS, nextLevel } from './campaign.js';
 import { createCampaignScreens } from './campui.js';
 import { createHost, createClient } from './net.js';
-import { createRenderer } from './render.js';
+import { createRenderer, setUnitSkin3D } from './land3d.js';
 import { createUI } from './ui.js';
 import { startNaval } from './navgame.js';
 
@@ -59,7 +59,7 @@ export async function startGame(ctx) {
     onCardDown, onRemove, onClear, onReady, onSpeed, onSkip, onMenu,
     onLobby: (k, v) => { session.setLobby({ [k]: v }); if (k === 'mapType') { renderer.setMap(previewMap(session.lobby)); renderer.setAnchorLeft(scene === 'defense'); renderer.resetView(); } },
     onZoom: f => renderer.zoomAt(f, canvas.clientWidth / 2, canvas.clientHeight / 2),
-    onResetView: () => renderer.resetView(),
+    onResetView: () => renderer.fullView(),
     onStart: () => {
       if (scene === 'defense') { startDefense(); return; }
       session.newMatch(false, { onlyMe: scene === 'free' });
@@ -216,6 +216,7 @@ export async function startGame(ctx) {
   // Écran titre (hôte et solo) : campagne, mode libre, en ligne.
   function showTitle() {
     if (!ctx.isHost) { showClientWait(); return; }
+    if (ctx.direct) { scene = ctx.direct; showLobby(); return; }   // partie en ligne du site : on reste dans la préparation commune
     panel = 'title';
     ui.setIdle();
     const m = view();
@@ -233,10 +234,12 @@ export async function startGame(ctx) {
         onClick: () => { scene = 'defense'; if (GIANT_MAPS.includes(session.lobby.mapType)) session.setLobby({ mapType: 'aleatoire' }); showLobby(); } },
       { icon: '⚓', label: 'Batailles navales', note: 'Cinq campagnes (le Pharaon, Athènes, le roi viking, le corsaire, le Premier Empereur de Chine) et 50 batailles historiques sur l’eau.',
         onClick: () => openNaval() },
-      // Sans plateforme en ligne (ctx.horsLigne), le bouton ne mènerait à rien : on ne l'affiche pas.
-      ...(ctx.horsLigne ? [] : [{ icon: '🌐', label: 'En ligne',
+      // Sur le site, « En ligne » ouvre la fenêtre des comptes, amis et parties (ctx.enLigne). Sans service en ligne, pas de bouton.
+      ...(ctx.enLigne ? [{ icon: '🌐', label: 'En ligne', note: 'Jouez avec vos amis, jusqu’à 4 joueurs : créez une partie ou rejoignez la leur.', onClick: () => ctx.enLigne('ligne') },
+        { icon: '👤', label: ctx.compte() || 'Se connecter', note: ctx.compte() ? 'Votre compte, vos campagnes et vos amis.' : 'Créez un compte pour retrouver vos campagnes sur tous vos appareils.', onClick: () => ctx.enLigne('profil') }]
+        : ctx.horsLigne ? [] : [{ icon: '🌐', label: 'En ligne',
         note: others ? `${others + 1} joueurs dans le salon · ${ctx.mode === 'duel' ? 'joueurs contre joueurs' : 'alliés contre bots'}.`
-          : 'Jouez avec vos amis : invitez-les depuis Table ronde, ils apparaîtront ici.',
+          : 'Jouez avec vos amis : invitez-les dans le salon, ils apparaîtront ici.',
         onClick: () => { scene = 'online'; showLobby(); } }]),
     ] });
   }
@@ -254,14 +257,14 @@ export async function startGame(ctx) {
     if (!naval) return;
     qinLand = { done };
     naval.hide();
-    setUnitNames(QIN_UNIT_NAMES); setSpriteSkin('qin');
+    setUnitNames(QIN_UNIT_NAMES); setUnitSkin3D('qin');
     scene = 'qin'; panel = null; last = performance.now();
     session.newMatch(false, { onlyMe: true, params });
   }
   function endLand(won, stars) {
     const q = qinLand; if (!q) return;
     qinLand = null;
-    setUnitNames(null); setSpriteSkin('');
+    setUnitNames(null); setUnitSkin3D('');
     closePanel(); ui.hidePanel(); ui.setIdle();
     scene = 'title'; panel = 'title';
     if (naval) naval.show();
@@ -277,8 +280,8 @@ export async function startGame(ctx) {
     ui.setIdle();
     const alone = scene === 'free' || solo;
     renderer.setMap(previewMap(session.lobby)); renderer.setAnchorLeft(scene === 'defense'); renderer.resetView();
-    ui.showLobby(session.lobby, { solo: alone, mode: ctx.mode, players: alone ? null : lobbyPlayers(), canResume, onBack: showTitle, defense: scene === 'defense',
-      note: scene === 'online' && solo ? 'Vous êtes seul dans le salon : invitez des amis depuis Table ronde. En attendant, la partie se joue contre les bots.' : '' });
+    ui.showLobby(session.lobby, { solo: alone, mode: ctx.mode, players: alone ? null : lobbyPlayers(), canResume, onBack: ctx.direct ? () => ctx.leave() : showTitle, defense: scene === 'defense',
+      note: scene === 'online' && solo ? 'Vous êtes seul dans le salon : invitez des amis. En attendant, la partie se joue contre les bots.' : '' });
   }
 
   function showClientWait() {
@@ -489,9 +492,9 @@ export async function startGame(ctx) {
   function onMenu() {
     const prev = panel;
     panel = 'pause';
-    const buttons = [{ label: ctx.horsLigne ? 'Changer de jeu' : 'Quitter le jeu', onClick: () => ctx.leave() }];
+    const buttons = [{ label: ctx.direct ? 'Quitter la partie en ligne' : ctx.horsLigne ? 'Changer de jeu' : 'Quitter le jeu', onClick: () => ctx.leave() }];
     if (qinLand) buttons.push({ label: 'Abandonner (retour à Qin)', onClick: () => endLand(false, 0) });
-    else if (ctx.isHost) buttons.push({ label: 'Menu principal', onClick: () => showTitle() });
+    else if (ctx.isHost) buttons.push({ label: ctx.direct ? 'Préparer une autre partie' : 'Menu principal', onClick: () => showTitle() });
     if (ctx.isHost && scene === 'camp' && progress && !qinLand) buttons.push({ label: 'Retour au camp', onClick: () => openCamp(campUI.hub) });
     buttons.push({ label: 'Continuer', primary: true, onClick: () => {
       closePanel();
@@ -710,7 +713,7 @@ export async function startGame(ctx) {
     if (naval || !active || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
     if (e.key === '+' || e.key === '=') { renderer.zoomAt(1.2, canvas.clientWidth / 2, canvas.clientHeight / 2); return; }
     if (e.key === '-') { renderer.zoomAt(1 / 1.2, canvas.clientWidth / 2, canvas.clientHeight / 2); return; }
-    if (e.key === '0') { renderer.resetView(); return; }
+    if (e.key === '0') { renderer.fullView(); return; }
     if (!canEdit()) return;
     const n = e.key === '0' ? 10 : Number(e.key);
     const pl = view().players[myIndex()], list = pl.allowed || (view().def ? UNIT_ORDER : NO_WALLS);
@@ -786,6 +789,7 @@ export async function startGame(ctx) {
       if (now - hudTimer > 250) { hudTimer = now; refresh(); }
     } else acc = 0;
     if (m && m.phase === 'result' && !panel) { refresh(); showResult(); }
+    if (ui.covered()) return;
     const hide = m && m.phase === 'placement' && m.params.mode === 'duel';
     renderer.draw({ match: m, myIndex: myIndex(), now, alpha: Math.min(1, acc / TICK_MS), selUnit, tracing, group: group.size ? group : null,
       ghost, drag: drag && drag.kind === 'unit' && drag.moved ? drag : null, hideEnemies: hide });
@@ -812,6 +816,7 @@ export async function startGame(ctx) {
   raf = requestAnimationFrame(frame);
 
   return {
+    get accueil() { return panel === 'title' && !naval; },   // rien en cours : le site peut relire les sauvegardes
     destroy() {
       if (destroyed) return;
       destroyed = true;

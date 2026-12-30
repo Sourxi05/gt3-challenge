@@ -483,7 +483,7 @@ export const STRATEGIES = [
     f: { inf: (k, n, R) => line(k, n, 0, 0.05, 0.95, R, 1), tir: (k, n, R) => line(k, n, 2, 0.1, 0.9, R, 1),
       sie: (k, n, R) => line(k, n, 4, 0.08, 0.92, R, 2), sou: (k, n, R) => line(k, n, 3, 0.3, 0.7, R, 2), cav: (k, n, R) => blocks(k, n, 6, [0.1, 0.9], R) } },
 ];
-// Stratégies des Royaumes combattants (campagne de Qin, navcamp/qin.js). Elles ne sont jamais tirées au hasard en mode
+// Stratégies des Royaumes combattants (campagne de Qin, navcamp.js). Elles ne sont jamais tirées au hasard en mode
 // libre : l'armée ennemie de chaque bataille de la campagne en impose une. Sources : Sun Bin, « Les dix formations »
 // (lamelles de Yinqueshan, 1972) ; Shiji 65 (Sun Bin), 73 (Wang Jian), 81 (Li Mu) ; Xunzi, « Débat sur la guerre ».
 // Plusieurs groupes d'un même type : la troupe k va dans le groupe P[k % P.length] (P donne la proportion de chaque groupe).

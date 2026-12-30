@@ -1,0 +1,118 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "profils": {
+      "$u": {
+        ".read": "auth !== null",
+        ".write": "auth !== null && auth.uid === $u && newData.exists()",
+        ".validate": "newData.hasChildren(['nom', 'cle'])",
+        "nom": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16 && !newData.val().matches(/[<>&\"']/)" },
+        "cle": { ".validate": "newData.isString() && auth.token.email === newData.val() + '@comptes.sourxi05.github.io'" },
+        "t": { ".validate": "newData.isNumber()" },
+        "$x": { ".validate": false }
+      }
+    },
+    "pseudos": {
+      "$cle": {
+        ".read": "auth !== null",
+        ".write": "auth !== null && newData.exists() && (!data.exists() || data.val() === auth.uid)",
+        ".validate": "newData.val() === auth.uid && auth.token.email === $cle + '@comptes.sourxi05.github.io'"
+      }
+    },
+    "sauvegardes": {
+      "$u": {
+        ".read": "auth !== null && auth.uid === $u",
+        "$k": {
+          ".write": "auth !== null && auth.uid === $u && $k.length < 80",
+          ".validate": "newData.hasChildren(['v', 't'])",
+          "v": { ".validate": "newData.isString() && newData.val().length < 600000" },
+          "t": { ".validate": "newData.isNumber()" },
+          "$x": { ".validate": false }
+        }
+      }
+    },
+    "amis": {
+      "$u": {
+        ".read": "auth !== null && auth.uid === $u",
+        "$f": {
+          ".write": "auth !== null && $u !== $f && (auth.uid === $u && (!newData.exists() || root.child('demandes').child($u).child($f).exists()) || auth.uid === $f && (!newData.exists() || root.child('demandes').child($f).child($u).exists()))",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "demandes": {
+      "$a": {
+        ".read": "auth !== null && auth.uid === $a",
+        "$de": {
+          ".read": "auth !== null && auth.uid === $de",
+          ".write": "auth !== null && $a !== $de && (auth.uid === $de || auth.uid === $a && !newData.exists())",
+          ".validate": "newData.isNumber() && root.child('profils').child($a).exists()"
+        }
+      }
+    },
+    "presence": {
+      "$u": {
+        ".read": "auth !== null && (auth.uid === $u || root.child('amis').child($u).child(auth.uid).exists())",
+        ".write": "auth !== null && auth.uid === $u",
+        "$c": { ".validate": "newData.isString() && newData.val().length < 20" }
+      }
+    },
+    "invitations": {
+      "$a": {
+        ".read": "auth !== null && auth.uid === $a",
+        "$de": {
+          ".write": "auth !== null && (auth.uid === $de && (!newData.exists() || root.child('amis').child($a).child($de).exists()) || auth.uid === $a && !newData.exists())",
+          ".validate": "newData.hasChildren(['salon', 'jeu', 't'])",
+          "salon": { ".validate": "newData.isString() && newData.val().length < 12" },
+          "jeu": { ".validate": "newData.val() === 'gt3' || newData.val() === 'bataille'" },
+          "t": { ".validate": "newData.isNumber()" },
+          "$x": { ".validate": false }
+        }
+      }
+    },
+    "salons": {
+      "$s": {
+        ".read": "auth !== null",
+        ".write": "auth !== null && $s.length === 5 && (!data.exists() && newData.child('hote').val() === auth.uid || data.child('hote').val() === auth.uid && (!newData.exists() || newData.child('hote').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['hote', 'jeu', 'etat', 't'])",
+        "hote": { ".validate": "newData.isString()" },
+        "jeu": { ".validate": "newData.val() === 'gt3' || newData.val() === 'bataille'" },
+        "etat": { ".validate": "newData.isString() && newData.val().length < 12" },
+        "t": { ".validate": "newData.isNumber()" },
+        "partie": { ".validate": "newData.isNumber()" },
+        "reglages": { ".validate": "newData.isString() && newData.val().length < 2000" },
+        "depart": { ".validate": "newData.isString() && newData.val().length < 2000" },
+        "joueurs": {
+          "$p": {
+            ".write": "auth !== null && $p.matches(/^[0-5]$/) && root.child('salons').child($s).exists() && (!data.exists() && newData.child('uid').val() === auth.uid && root.child('salons').child($s).child('etat').val() === 'attente' || data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid) || root.child('salons').child($s).child('hote').val() === auth.uid && !newData.exists())",
+            ".validate": "newData.hasChildren(['uid', 'nom'])",
+            "uid": { ".validate": "newData.isString()" },
+            "nom": { ".validate": "newData.val() === root.child('profils').child(newData.parent().child('uid').val()).child('nom').val()" },
+            "en": { ".validate": "newData.isBoolean()" },
+            "pret": { ".validate": "newData.isNumber()" },
+            "voiture": { ".validate": "newData.isString() && newData.val().length < 1500" },
+            "$x": { ".validate": false }
+          }
+        },
+        "$x": { ".validate": false }
+      }
+    },
+    "signaux": {
+      "$s": {
+        "$a": {
+          ".read": "auth !== null && auth.uid === $a",
+          ".write": "auth !== null && auth.uid === $a && !newData.exists()",
+          "$m": {
+            ".write": "auth !== null && (!data.exists() && newData.child('de').val() === auth.uid || auth.uid === $a && !newData.exists())",
+            ".validate": "newData.hasChildren(['de', 'k'])",
+            "de": { ".validate": "newData.val() === auth.uid" },
+            "k": { ".validate": "newData.isString() && newData.val().length < 20" },
+            "d": { ".validate": "newData.isString() && newData.val().length < 40000" },
+            "$x": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,7 +11,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#14171a;color:#fff;font:500 19px/1.35 "Saira Condensed","Avenir Next Condensed","Arial Narrow",sans-serif}
 body{display:flex;flex-direction:column}
-h1{margin:0;padding:max(14px,env(safe-area-inset-top)) 24px 14px;font-size:22px;font-weight:600;text-align:center}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:max(8px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 8px max(24px,env(safe-area-inset-left))}
+h1{margin:0;font-size:22px;font-weight:600}
+header .cp-btn{background:#fff;color:#14171a!important}
 main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-width:0;min-height:0;overflow:hidden;color:#fff;text-decoration:none;
   padding:28px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:#14171a center/cover}
@@ -29,14 +31,20 @@ p{margin:0;max-width:44ch}
 a:active .go{filter:brightness(.85)}
 a:focus-visible{outline:4px solid #fff;outline-offset:-6px}
 @media (orientation:portrait){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-@media (max-height:480px){h1{padding-block:8px;font-size:18px}a{padding-block:14px}.go{min-height:44px;margin-top:2px}p{font-size:17px}}
+@media (max-height:480px){header{min-height:52px;padding-block:4px}h1{font-size:18px}a{padding-block:14px}.go{min-height:44px;margin-top:2px}p{font-size:17px}}
 </style>
 </head>
 <body>
-<h1>À quoi voulez-vous jouer ?</h1>
+<header><h1>À quoi voulez-vous jouer ?</h1><div id="compte"></div></header>
 <main>
-  <a id="bataille" href="champ-de-bataille.html"><h2>Champ de bataille</h2><p>Stratégie. Placez vos troupes ou vos navires, puis regardez la bataille se jouer.</p><span class="go">Jouer</span></a>
-  <a id="gt3" href="gt3.html"><h2>GT3 Challenge</h2><p>Course automobile 3D. Six circuits réels, 22 adversaires.</p><span class="go">Jouer</span></a>
+  <a id="bataille" href="champ-de-bataille.html"><h2>Champ de bataille</h2><p>Stratégie. Placez vos troupes ou vos navires, puis regardez la bataille se jouer. Seul ou en ligne, jusqu’à 4.</p><span class="go">Jouer</span></a>
+  <a id="gt3" href="gt3.html"><h2>GT3 Challenge</h2><p>Course automobile 3D. Six circuits réels, 22 adversaires, ou vos amis en ligne, jusqu’à 6 voitures.</p><span class="go">Jouer</span></a>
 </main>
+<script type="module">
+  // compte du joueur : records, campagnes, amis. Sans réseau, la page marche quand même.
+  import { compte } from './compte/compte.js';
+  import { Panneau } from './compte/panneau.js';
+  await compte.pret(6000); const P = new Panneau(null); document.getElementById('compte').append(P.bouton()); window.P = P;
+</script>
 </body>
 </html>
