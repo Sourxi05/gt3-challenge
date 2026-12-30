@@ -509,8 +509,6 @@ function startBattle(m) {
   if (m.def) { setupCastle(m, units); m.battle.wave = m.def.wave + 100 * (m.def.tries || 0); }   // numéro unique, même pour une vague rejouée
 }
 
-// Mode libre et en ligne seulement : si un camp n'a en tout que trois troupes, un roi, une catapulte et un fantassin,
-// posés côte à côte, ils fusionnent au début du combat (le médecin royal aussi : il n'apparaît pas).
 function fuseSecret(m, units) {
   if (m.def || m.params.camp) return [];
   const out = [];

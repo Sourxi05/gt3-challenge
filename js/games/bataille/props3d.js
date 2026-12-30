@@ -287,6 +287,7 @@ function build(type, civ) {
   // places des soldats : du centre vers les bords
   const free = has('cabine') ? -0.12 : has('chateaux') || K.hull === 'galion' ? -0.18 : -0.38, x0 = X(free), x1 = X(twin ? 0.36 : 0.36);
   if (!has('peau')) { const zW = twin ? B * 0.36 : 0; for (let x = x1; x >= x0; x -= 2.1) { const w = twin ? zW : Math.max(0, bw(x / L) * 0.66 - 0.5), rows = Math.max(1, Math.round(w * 2 / 2.1)); for (let r = 0; r < rows; r++) { const z = rows === 1 ? 0 : lerp(-w, w, r / (rows - 1)); S.slots.push({ x: x + (R() - 0.5) * 0.6, y: Math.max(twin ? platY : 0, twin ? platY : dy(x / L + 0.5)) + 0.05, z: z + (R() - 0.5) * 0.3 }); } } }
+  if (!S.slots.length) for (let x = X(0.26); x >= X(-0.3); x -= 2.1) S.slots.push({ x, y: dy(x / L + 0.5) + 0.05, z: 0 });   // navire couvert : les hommes sont à l'abri, sous le toit
   const cxs = (x0 + x1) / 2; S.slots.sort((a, b) => Math.abs(a.x - cxs) - Math.abs(b.x - cxs));
   if (!S.flags.length) S.flags.push({ x: X(-0.4), y: gy(0.1) + 4.5 + h, s: 1.2, pole: gy(0.1) - 0.5 });
   S.top = Math.max(S.top, ...S.flags.map(f => f.y));

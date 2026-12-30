@@ -193,7 +193,7 @@ export function createCampaignScreens(ui, h) {
   // En haut : titre, gloire, « Retour ». Au centre : l'arbre. En bas : la fiche du point choisi (Acheter / Quitter).
   function tree(back) {
     const p = h.progress();
-    let sel = null, raf = 0, closed = false;
+    let sel = null, raf = 0, closed = false, refreshInfo = () => {};
     const leave = () => {
       if (closed) return;
       closed = true; cancelAnimationFrame(raf);
@@ -203,7 +203,7 @@ export function createCampaignScreens(ui, h) {
     const onKey = ev => {
       if (ev.key !== 'Escape') return;
       ev.stopPropagation(); ev.preventDefault();
-      if (sel) { sel = null; showInfo(); } else leave();
+      if (sel) { sel = null; refreshInfo(); } else leave();
     };
     window.addEventListener('keydown', onKey, true);
     ui.setBackdrop('night');
@@ -403,7 +403,7 @@ export function createCampaignScreens(ui, h) {
       // On ouvre directement la fiche du premier point achetable, s'il y en a un.
       const first = NODES.find(n => nodeState(p, n.id) === 'buyable');
       sel = first ? first.id : null;
-      showInfo();
+      refreshInfo = showInfo; showInfo();
     }, true, 'full');
   }
 
