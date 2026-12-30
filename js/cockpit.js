@@ -2,6 +2,7 @@
 // Repere de l'habitacle : l'oeil du pilote est en (0, EYE, 0), x vers la droite, y vers le haut, z vers l'arriere. Metres.
 import * as T from '../vendor/three.module.js';
 import { canvas, tex } from './textures.js';
+import { Dash } from './dash.js';
 export const EYE = 1.045;
 const V = (x, y, z) => new T.Vector3(x, y, z), lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, cl = (x, a, b) => Math.min(b, Math.max(a, x));
 // matieres : le meme programme dessine tout, chaque sommet porte la sienne
@@ -147,26 +148,28 @@ function handGeo(side) {
 function sleeveGeo(r0, r1, len, folds, sd) { const n = 46, m = 28, P = [], I = [], U = []; for (let i = 0; i <= n; i++) { const t = i / n, z = t * len, r = r0 + (r1 - r0) * Math.min(1, t * 1.25), ed = i < 2 ? (i ? .0014 : -.003) : 0; for (let j = 0; j <= m; j++) { const a = j / m * 6.28319, w = folds * (Math.sin(z * 150 + Math.sin(a * 2 + sd) * 2.2) * .5 + Math.sin(z * 83 + a * 3 + sd * 2) * .5 + Math.sin(z * 240 - a * 2) * .25) * Math.min(1, t * 9) * (.35 + .65 * Math.exp(-t * 3)); P.push(Math.cos(a) * (r + w + ed), Math.sin(a) * (r * 1.06 + w + ed), z); U.push(-1, -1); } } const W = m + 1; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * W + j; I.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
 
 // ---- matiere ----
-const NOI = 'float k3(vec3 p){ p=fract(p*vec3(.1031,.1103,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float m3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(k3(i),k3(i+vec3(1.,0.,0.)),f.x),mix(k3(i+vec3(0.,1.,0.)),k3(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(k3(i+vec3(0.,0.,1.)),k3(i+vec3(1.,0.,1.)),f.x),mix(k3(i+vec3(0.,1.,1.)),k3(i+vec3(1.,1.,1.)),f.x),f.y),f.z); }\n';
+// grain des matieres : une petite planche de bruit lue une fois par pixel, bien moins chere que de le calculer
+let NZ = null; function grain() { if (NZ) return NZ; const n = 256, D = new Uint8Array(n * n * 4); let q = 7; for (let i = 0; i < D.length; i++) { q = (q * 16807) % 2147483647; D[i] = q >> 8 & 255; } NZ = new T.DataTexture(D, n, n); NZ.wrapS = NZ.wrapT = T.RepeatWrapping; NZ.magFilter = T.LinearFilter; NZ.minFilter = T.LinearMipmapLinearFilter; NZ.generateMipmaps = true; NZ.anisotropy = 2; NZ.needsUpdate = true; return NZ; }
+const NOI = 'uniform sampler2D uNz;\n#define GN(f) textureGrad(uNz,tp*(f)*.00390625,tdx*(f)*.00390625,tdy*(f)*.00390625).r\n';
 const f3 = v => v.map(x => x.toFixed(4)).join(',');
 const SUN = `uniform mat4 uVC; uniform vec3 uSl,uScr,uA,uB; uniform float uNi,uRev,uRf,uDay; uniform sampler2D uLab; varying vec3 vL,vLn; varying float vK; varying vec2 vU;
  float seg(vec3 p,vec3 d,vec3 a,vec3 b){ vec3 u=b-a,w=a-p; float uu=dot(u,u),ud=dot(u,d),uw=dot(u,w),dw=dot(d,w),D=uu-ud*ud; float s=clamp(D>1e-5?(ud*dw-uw)/D:0.,0.,1.); vec3 q=a+u*s; float t=max(0.,dot(q-p,d)); return t>0.?length(q-p-d*t):9.; }
  float sunIn(vec3 p){ vec3 d=uSl; if(d.y<-.02) return 0.; float t=(${ROOF.toFixed(3)}-p.y)/max(d.y,.001), xs=d.x<0.?${L.toFixed(3)}:${RR.toFixed(3)}, ts=abs(d.x)>1e-4?(xs-p.x)/d.x:1e4, r; if(ts<t){ vec3 q=p+d*ts; r=smoothstep(.80,.83,q.y)*smoothstep(.02,-.02,q.z)*(1.-smoothstep(1.20,1.25,q.y)); } else { vec3 q=p+d*t; r=smoothstep(${HDR.toFixed(3)},${(HDR - .03).toFixed(3)},q.z); }
   r*=smoothstep(.030,.044,seg(p,d,vec3(${f3(PIL[0][0])}),vec3(${f3(PIL[0][1])}))); r*=smoothstep(.030,.044,seg(p,d,vec3(${f3(PIL[1][0])}),vec3(${f3(PIL[1][1])}))); return r; }\n`;
 const SURF = `
- float kd=floor(vK+.5), cR=.6, cM=0., cH=0., cSh=0., cE=0.; vec3 cc=diffuseColor.rgb, cEm=vec3(0.); vec3 an=abs(vLn); vec2 tp=an.x>an.y&&an.x>an.z?vL.zy:an.y>an.z?vL.xz:vL.xy; if(vU.x>=0.&&(kd<5.5||kd>6.5)) tp=vU*.32; float px=max(length(fwidth(vL)),1e-6);
- if(kd<.5){ float g=m3(vL*900.); cH=(g-.5)*.00016*clamp(1.4-px*900.,0.,1.); cR=.62+.1*g; }
+ float kd=floor(vK+.5), cR=.6, cM=0., cH=0., cSh=0., cE=0.; vec3 cc=diffuseColor.rgb, cEm=vec3(0.); vec3 an=abs(vLn); vec3 ddx=dFdx(vL),ddy=dFdy(vL); bool ax=an.x>an.y&&an.x>an.z, ay=an.y>an.z; vec2 tp=ax?vL.zy:ay?vL.xz:vL.xy, tdx=ax?ddx.zy:ay?ddx.xz:ddx.xy, tdy=ax?ddy.zy:ay?ddy.xz:ddy.xy; if(vU.x>=0.&&(kd<5.5||kd>6.5)){ tp=vU*.32; tdx=dFdx(vU)*.32; tdy=dFdy(vU)*.32; } float px=max(length(fwidth(vL)),1e-6);
+ if(kd<.5){ float g=GN(900.); cH=(g-.5)*.00016*clamp(1.4-px*900.,0.,1.); cR=.62+.1*g; }
  else if(kd<1.5){ vec2 w=tp/.0019; float q=mod(floor(w.x)+floor(w.y),4.), fd=clamp(1.35-px/.0009,0.,1.); vec2 f=fract(w)-.5; float up=step(q,1.5); cH=(up>.5?(.25-f.x*f.x):(.25-f.y*f.y))*.0007*fd; cc*=mix(1.,up>.5?1.55:.62,fd); cR=.30; cM=.30; }
- else if(kd<2.5){ float g=m3(vL*1400.), g2=m3(vL*vec3(160.,120.,140.)); float fd=clamp(1.6-px*1100.,0.,1.); cc*=.82+.36*g2; cc*=mix(1.,.7+.6*g,fd); cH=(g-.5)*.0004*fd; cR=.96; cSh=1.; }
- else if(kd<3.5){ cR=.34+.08*m3(vL*vec3(80.,2500.,80.)); cM=.88; }
+ else if(kd<2.5){ float g=GN(1400.), g2=GN(140.); float fd=clamp(1.6-px*1100.,0.,1.); cc*=.82+.36*g2; cc*=mix(1.,.7+.6*g,fd); cH=(g-.5)*.0004*fd; cR=.96; cSh=1.; }
+ else if(kd<3.5){ cR=.34+.08*GN(1100.); cM=.88; }
  else if(kd<4.5){ cR=.20; }
  else if(kd<5.5){ cR=.46; cEm=cc*uNi*.28; }
  else if(kd<6.5){ float n=vU.x; vec3 k=n>1.5?cc*vU.y:n<.32?vec3(.05,1.,.12):n<.66?vec3(1.,.62,.02):n<.94?vec3(1.,.05,.02):vec3(.12,.25,1.); float o=n>1.5?.55:uRf>.5?uRf-1.+step(.5,uRf):step(n+.03,uRev); if(n<1.5&&uRf>.5) k=vec3(.10,.22,1.); cEm=k*o*(n>1.5?1.2:uDay); cc=n>1.5?cc*.2:mix(vec3(.10),k*.3,.4); cR=.18; }
- else if(kd<7.5){ vec2 w=tp/.0011; float fd=clamp(1.5-px/.0008,0.,1.); float g=m3(vL*vec3(1300.,1300.,700.)); cH=(g-.5)*.00028*fd; cc*=.85+.3*g; cR=.90; cSh=.6; }
- else if(kd<8.5){ float a=abs(atan(vL.y,vL.x)-1.5708), aw=max(fwidth(a),.004), g=m3(vL*vec3(1300.,1300.,700.)), fd=clamp(1.5-px/.0008,0.,1.); vec3 b0=vec3(.040,.042,.047); cc=mix(uA,mix(vec3(.62,.62,.60),b0,smoothstep(.46-aw,.46+aw,a)),smoothstep(.38-aw,.38+aw,a)); float sd=abs(a-1.35); cH=(g-.5)*.00030*fd-.0006*(1.-smoothstep(.02,.06,sd)); cc*=(.84+.32*g)*(1.-.4*(1.-smoothstep(.02,.05,sd))); if(vL.z<.022){ cc=b0*.6; cH+=.0004*sin(vL.z*2400.); } cR=.90; cSh=.6; }
+ else if(kd<7.5){ vec2 w=tp/.0011; float fd=clamp(1.5-px/.0008,0.,1.); float g=GN(1200.); cH=(g-.5)*.00028*fd; cc*=.85+.3*g; cR=.90; cSh=.6; }
+ else if(kd<8.5){ float a=abs(atan(vL.y,vL.x)-1.5708), aw=max(fwidth(a),.004), g=GN(1200.), fd=clamp(1.5-px/.0008,0.,1.); vec3 b0=vec3(.040,.042,.047); cc=mix(uA,mix(vec3(.62,.62,.60),b0,smoothstep(.46-aw,.46+aw,a)),smoothstep(.38-aw,.38+aw,a)); float sd=abs(a-1.35); cH=(g-.5)*.00030*fd-.0006*(1.-smoothstep(.02,.06,sd)); cc*=(.84+.32*g)*(1.-.4*(1.-smoothstep(.02,.05,sd))); if(vL.z<.022){ cc=b0*.6; cH+=.0004*sin(vL.z*2400.); } cR=.90; cSh=.6; }
  #ifdef GANT
  { vec3 r=vRs; float bk=smoothstep(-.25,.35,vRn.x), seam=0.; float fd=clamp(1.6-px*900.,0.,1.); vec3 pal=vec3(.046,.047,.051), top=vec3(.060,.062,.067);
-   cc=mix(pal,top,bk); cR=.84; cSh=.5; float g=m3(r*1500.); cH=(g-.5)*.00022*fd; vec2 w=r.yz/.0010; if(bk>.5){ cH+=sin(w.x*6.283)*sin(w.y*6.283)*.00010*fd; }
+   cc=mix(pal,top,bk); cR=.84; cSh=.5; float g=texture2D(uNz,vec2(r.y,r.z+r.x)*5.86).r; cH=(g-.5)*.00022*fd; vec2 w=r.yz/.0010; if(bk>.5){ cH+=sin(w.x*6.283)*sin(w.y*6.283)*.00010*fd; }
    // dos de la main : empiecement de couleur, lisere clair
    float e=length((r.yz-vec2(.004,.017))*vec2(1.,1.10)), sh=.0315+.004*sin(atan(r.z-.017,r.y-.004)*3.+.6), in_=1.-smoothstep(sh-.0006,sh+.0006,e), lp=(1.-smoothstep(.0008,.0015,abs(e-sh-.0012)))*bk; cc=mix(cc,uA,in_*bk*.96); cc=mix(cc,vec3(.62,.62,.60),lp); cH+=lp*.0004;
    float st=smoothstep(.0012,.0006,abs(e-sh+.0030))*step(.5,fract(atan(r.z-.017,r.y-.004)*9.5))*bk; cc=mix(cc,vec3(.55),st*fd*.8);
@@ -192,22 +195,21 @@ function mat(U, hand) {
     s.vertexShader = (hand ? 'attribute vec3 aP2,aR; attribute float aQ; uniform float uP; varying vec3 vRs,vRn; varying float vQ;\n' : 'attribute float aK;\n') + 'uniform vec3 uOff; varying vec3 vL,vLn; varying float vK; varying vec2 vU;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vL=position; vLn=normal; ${hand ? 'transformed=mix(position,aP2,uP); vK=9.; vU=vec2(-1.); vRs=aR; vRn=aN; vQ=aQ;' : 'vK=aK; vU=uv;'}`).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\n worldPosition.xyz+=uOff;\n#endif\n#include <shadowmap_vertex>'); if (hand) s.vertexShader = 'attribute vec3 aN;\n' + s.vertexShader;
     s.fragmentShader = (hand ? 'varying vec3 vRs,vRn; varying float vQ;\n' : '') + NOI + SUN + s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + SURF).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=cR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=cM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=cEm;').replace('#include <lights_fragment_end>', LIGHT + '#include <lights_fragment_end>'); }; m.customProgramCacheKey = () => 'habitacle' + (hand ? 1 : 0); return m;
 }
-const fmt = t => t > 0 ? `${t / 60 | 0}:${(t % 60).toFixed(3).padStart(6, '0')}` : '-:--.---';
 
 export class Cockpit {
   constructor(world, xc, skin, q) {
     this.w = world; this.q = q; const g = this.o = new T.Group(); g.userData.dyn = true; g.rotation.y = -Math.PI / 2; g.position.set(xc - 1.33, 0, -.36); this.eye = [xc - 1.33, EYE, -.36]; this.junk = [];
-    this.lab = tex(labels(), { rep: false, aniso: 8 }); const U = this.U = { uVC: { value: new T.Matrix4() }, uSl: { value: V(0, 1, 0) }, uOff: { value: V(0, 0, 0) }, uScr: { value: V(0, 0, 0) }, uA: { value: V(.5, .02, .02) }, uB: { value: V(.5, .5, .5) }, uNi: { value: 0 }, uRev: { value: 0 }, uRf: { value: 0 }, uDay: { value: q.post ? 4.6 : 1.3 }, uLab: { value: this.lab } };
-    const m = this.m = mat(U, false), add = (p, G, mt) => { const o = new T.Mesh(G, mt); o.userData.dyn = true; o.receiveShadow = true; o.frustumCulled = false; p.add(o); this.junk.push(G); return o; }; this.mats = [m]; add(g, cabinGeo(), m);
+    this.lab = tex(labels(), { rep: false, aniso: 8 }); const U = this.U = { uVC: { value: new T.Matrix4() }, uSl: { value: V(0, 1, 0) }, uOff: { value: V(0, 0, 0) }, uScr: { value: V(0, 0, 0) }, uA: { value: V(.5, .02, .02) }, uB: { value: V(.5, .5, .5) }, uNi: { value: 0 }, uRev: { value: 0 }, uRf: { value: 0 }, uDay: { value: q.post ? 4.6 : 1.3 }, uLab: { value: this.lab }, uNz: { value: grain() } };
+    const m = this.m = mat(U, false), add = (p, G, mt) => { const o = new T.Mesh(G, mt); o.userData.dyn = true; o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = -1; p.add(o); this.junk.push(G); return o; }; this.mats = [m]; add(g, cabinGeo(), m);
     // volant sur sa colonne inclinee
     const col = this.col = new T.Group(); col.position.set(0, .792, -.585); col.rotation.x = -.34; g.add(col); const sp = this.sw = new T.Group(); col.add(sp); add(sp, wheelGeo(), m); this.pad = [-1, 1].map(s => { const o = add(sp, paddleGeo(s), m); o.position.set(0, .004, -.026); return o; });
     this.hm = [-1, 1].map(() => mat(U, true)); this.mats.push(...this.hm); this.hand = [-1, 1].map((s, i) => { const G = handGeo(s), R = HAND, tmp = new T.BufferGeometry(); tmp.setAttribute('position', new T.BufferAttribute(R.P, 3)); tmp.setIndex(new T.BufferAttribute(R.ix, 1)); tmp.computeVertexNormals(); G.setAttribute('aN', tmp.attributes.normal); return add(sp, G, this.hm[i]); });
     // avant-bras et bras de combinaison
     const sl = (a, b, l, f, sd) => { const G = new Kit(); G.add(sleeveGeo(a, b, l, f, sd), null, [1, 1, 1], K.SUIT); return G.build(); }; this.fore = [-1, 1].map((s, i) => { const o = add(g, sl(.0290, .041, .27, .0034, i * 2), m); return o; }); this.arm = [-1, 1].map((s, i) => { const o = add(g, sl(.040, .054, .30, .004, 3 + i), m); return o; });
     // ecran
-    const c = this.c = canvas(768, 384); this.t = tex(c, { rep: false, aniso: 4 }); const sm = this.sm = new T.MeshStandardMaterial({ color: '#020203', roughness: .16, metalness: 0, emissive: '#ffffff', emissiveMap: this.t, envMapIntensity: .30 }); this.mats.push(sm); const sc = add(g, new T.PlaneGeometry(DISP.w, DISP.h), sm); sc.position.set(DISP.x, DISP.y, DISP.z); sc.rotation.x = DISP.rx; sc.scale.setScalar(DISP.k); sc.translateZ(-.0029); sc.receiveShadow = false;
+    const ds = this.ds = new Dash(DISP.w, DISP.h); const sm = this.sm = new T.MeshStandardMaterial({ color: '#020203', roughness: .16, metalness: 0, emissive: '#ffffff', emissiveMap: ds.b, envMapIntensity: .30 }); this.mats.push(sm); const sc = add(g, new T.PlaneGeometry(DISP.w, DISP.h), sm); sc.position.set(DISP.x, DISP.y, DISP.z); sc.rotation.x = DISP.rx; sc.scale.setScalar(DISP.k); sc.translateZ(-.0029); sc.receiveShadow = false; ds.o.position.z = .0004; sc.add(ds.o);
     // retroviseurs : une seule image de l'arriere, decoupee
-    this.rt = new T.WebGLRenderTarget(q.coat ? 768 : 512, q.coat ? 192 : 128, { type: T.HalfFloatType, samples: q.msaa ? 2 : 0 }); this.rt.texture.minFilter = T.LinearFilter; this.rc = new T.PerspectiveCamera(17, 4, .3, 500); const gm = this.gm = new T.MeshBasicMaterial({ map: this.rt.texture, color: '#dfe6ea' }); this.mats.push(gm); this.n = 0; this.on = true;
+    this.rt = new T.WebGLRenderTarget(512, 128, { type: T.HalfFloatType, samples: q.msaa ? 2 : 0 }); this.rt.texture.minFilter = T.LinearFilter; this.rc = new T.PerspectiveCamera(17, 4, .3, 500); const gm = this.gm = new T.MeshBasicMaterial({ map: this.rt.texture, color: '#dfe6ea' }); this.mats.push(gm); 
     const glass = (w, h, u0, u1, v0, v1, r) => { const s = new T.ShapeGeometry(round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r), 6), P = s.attributes.position, uv = s.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, u1 + (u0 - u1) * (P.getX(i) / w + .5), v0 + (v1 - v0) * (P.getY(i) / h + .5)); return s; };
     const a = add(g, glass(MIR.w, MIR.h, .02, .98, .02, .98, .010), gm); a.position.set(MIR.x, MIR.y, MIR.z); a.rotation.set(MIR.rx, MIR.ry, 0, 'YXZ'); a.translateZ(.0004); a.receiveShadow = false; SIDE.forEach((s, i) => { const b = add(g, glass(.142, .076, i ? .0 : .52, i ? .48 : 1, .0, 1, .014), gm); b.position.set(s.x, s.y, s.z); b.rotation.set(0, s.ry, 0, 'YXZ'); b.translateZ(-.0005); b.receiveShadow = false; });
     this.v = V(0, 0, 0); this.M = new T.Matrix4(); this.st = 0; this.gear = 1; this.sh = [0, 0]; this.lastD = 0; this.dress(skin); world.night.wrap(g);
@@ -221,34 +223,18 @@ export class Cockpit {
     if (c.gear !== this.gear) { const u = c.gear > this.gear ? 1 : 0; this.gear = c.gear; this.sh[u] = 1; } for (const i of [0, 1]) { this.sh[i] = Math.max(0, this.sh[i] - dt * 4.2); const e = Math.sin(Math.min(1, this.sh[i] * 1.25) * Math.PI) * .9; this.pad[i].rotation.y = (i ? 1 : -1) * -.12 * e; this.hm[i].P.value = Math.max(0, e); }
     this.col.updateMatrix(); sh.updateMatrix(); this.M.multiplyMatrices(this.col.matrix, sh.matrix); for (const i of [0, 1]) this.limb(i);
     const g = this.o, U = this.U; g.updateWorldMatrix(true, false); U.uVC.value.copy(g.matrixWorld).invert(); const s = this.w.light.position, t = this.w.light.target.position; this.v.set(s.x - t.x, s.y - t.y, s.z - t.z).normalize(); U.uOff.value.copy(this.v).multiplyScalar(4); U.uSl.value.copy(this.v).transformDirection(U.uVC.value); U.uVC.value.multiply(cam.matrixWorld);
-    const nt = this.w.nt; U.uNi.value = nt; const r = cl((c.rpm - 3600) / 4000, 0, 1), fl = c.rpm > 7750; U.uRev.value = r * 1.02; U.uRf.value = fl && (performance.now() / 70 | 0) % 2 ? 1 : 0; this.sm.emissiveIntensity = .95 - .55 * nt; const k = .16 + 1.3 * nt; U.uScr.value.set(k * .75 + (fl ? .1 : r > .7 ? .25 : 0) * nt, k * .9, k + (U.uRf.value ? .8 * nt : 0));
+    const nt = this.w.nt; U.uNi.value = nt; const r = cl((c.rpm - 3600) / 4000, 0, 1), fl = c.rpm > 7750; U.uRev.value = r * 1.02; U.uRf.value = fl && (performance.now() / 70 | 0) % 2 ? 1 : 0; this.sm.emissiveIntensity = .95 - .55 * nt; this.ds.m.color.setScalar(this.sm.emissiveIntensity); const k = .16 + 1.3 * nt; U.uScr.value.set(k * .75 + (fl ? .1 : r > .7 ? .25 : 0) * nt, k * .9, k + (U.uRf.value ? .8 * nt : 0));
   }
   limb(i) {
     const s = i ? 1 : -1, u = this.hand[i].geometry.userData, w = this.v.copy(u.wrist).applyMatrix4(this.M), W = this.W ||= V(0, 0, 0), S = this.S ||= V(0, 0, 0), E = this.E ||= V(0, 0, 0), D = this.D ||= V(0, 0, 0); W.copy(w); D.copy(u.dir).transformDirection(this.M); W.addScaledVector(D, -.012); S.set(s * .20, .86, .06); const a = .285, b = .27, L_ = Math.min(a + b - .004, W.distanceTo(S)), x = (b * b - a * a + L_ * L_) / (2 * L_), h = Math.sqrt(Math.max(0, b * b - x * x)); D.subVectors(S, W).normalize(); E.set(s * .55, -1, .15); E.addScaledVector(D, -E.dot(D)).normalize().multiplyScalar(h).addScaledVector(D, x).add(W);
     const f = this.fore[i], r = this.arm[i]; f.position.copy(W); f.up.set(0, 1, 0); this.aim(f, E); r.position.copy(E); this.aim(r, S);
   }
   aim(o, p) { const m = this.am ||= new T.Matrix4(); m.lookAt(p, o.position, o.up); o.quaternion.setFromRotationMatrix(m); }
-  // ecran : vingt fois par seconde au plus. i : informations de course
-  screen(c, i, now) {
-    if (now - this.lastD < 50) return; this.lastD = now; const x = this.c.getContext('2d'), F = (s, w = 700) => `${w} ${s}px "Saira Condensed","Arial Narrow",Arial`, tx = (t, a, b, s, col = '#fff', al = 'left', w = 700) => { x.font = F(s, w); x.fillStyle = col; x.textAlign = al; x.fillText(t, a, b); }; x.textBaseline = 'alphabetic'; x.fillStyle = '#04060a'; x.fillRect(0, 0, 768, 384);
-    // compte-tours
-    const r = cl(c.rpm / 8500, 0, 1), n = 60; for (let k = 0; k < n; k++) { const u = k / n, on = u < r; x.fillStyle = on ? u > .90 ? '#ff2a1c' : u > .78 ? '#ffb400' : '#e9edf0' : '#1a2028'; x.fillRect(16 + k * 12.3, 14, 9.5, 34 - 10 * (1 - u)); } for (let k = 1; k <= 8; k++) tx(k, 16 + k / 8.5 * 738, 68, 18, k > 6 ? '#ff6a55' : '#8f9aa5', 'center', 600);
-    // rapport au centre, vitesse a gauche
-    x.fillStyle = c.rpm > 7750 ? '#d3170f' : '#0d1218'; x.beginPath(); x.roundRect(300, 84, 168, 206, 12); x.fill(); x.strokeStyle = '#38424d'; x.lineWidth = 2; x.stroke(); tx(c.gear < 0 ? 'R' : c.gear, 384, 262, 210, '#fff', 'center', 700); tx(String(Math.abs(c.vx * 3.6) | 0), 284, 184, 128, '#fff', 'right'); tx('km/h', 284, 214, 28, '#8f9aa5', 'right', 600);
-    // gaz et frein
-    for (const [a, v, col] of [[24, c.thr, '#22c55e'], [48, c.brk, '#ef2b1f']]) { x.fillStyle = '#1a2028'; x.fillRect(a, 96, 16, 112); x.fillStyle = col; const h = 112 * cl(v || 0, 0, 1); x.fillRect(a, 208 - h, 16, h); }
-    // chronos a droite
-    const g = i.gap; for (const [k, t, v, z, col] of [[0, 'TOUR', fmt(c.lap < 0 ? 0 : c.lapT), 52, c.valid === false ? '#ff6a55' : '#ffd23c'], [1, 'DERN.', fmt(c.last), 44, '#fff'], [2, 'MEIL.', fmt(c.best), 44, '#c58bff'], [3, 'ÉCART', g === null ? '--.--' : (g > 0 ? '+' : '−') + Math.abs(g).toFixed(2), 48, g === null ? '#5b6570' : g > 0 ? '#ff6a55' : '#35d873']]) { const y = 122 + k * 52; tx(t, 486, y - 4, 24, '#8f9aa5', 'left', 600); tx(v, 754, y, z, col, 'right'); }
-    // bandeau bas
-    const B = [[16, 118, i.pos ? 'POSITION' : 'SÉANCE', i.pos || 'ESSAI', '#fff'], [142, 150, i.lapN[0], i.lapN[1], '#fff'], [484, 130, 'CARBURANT', i.fuel, i.low ? '#ff6a55' : '#fff'], [622, 130, 'AIDE', i.aid, '#5cc8ff']]; for (const [a, w, t, v, col] of B) { x.fillStyle = '#10161d'; x.beginPath(); x.roundRect(a, 304, w, 68, 8); x.fill(); tx(t, a + w / 2, 325, 18, '#8f9aa5', 'center', 600); tx(v, a + w / 2, 364, 42, col, 'center'); }
-    // pneus
-    const d = c.dmg, col = w => { const t = d?.tyre?.[w]; return t > 1 ? '#5b1010' : t === 1 ? '#ff2a1c' : '#2fbf5f'; }; for (const [w, a, b] of [[0, 346, 304], [1, 402, 304], [2, 346, 341], [3, 402, 341]]) { x.fillStyle = col(w); x.beginPath(); x.roundRect(a, b, 20, 31, 4); x.fill(); } x.fillStyle = '#26303a'; x.fillRect(374, 308, 20, 60);
-    const wr = i.warn; if (wr) { x.fillStyle = wr[1]; x.fillRect(0, 74, 768, 6); x.fillRect(0, 294, 768, 5); x.beginPath(); x.roundRect(16, 222, 270, 62, 8); x.fill(); tx(wr[0], 151, 263, 34, wr[2] || '#fff', 'center'); } this.t.needsUpdate = true;
+  screen(c, i, now) { this.ds.draw(c, i, now); }
+  // image de l'arriere, dessinee apres l'image principale : les positions deja calculees sont reprises telles quelles
+  mirror(R, scene, car, hide) {
+    const rc = this.rc, v = this.v; if (rc.coordinateSystem !== R.coordinateSystem) { rc.coordinateSystem = R.coordinateSystem; } car.updateWorldMatrix(true, false); rc.position.copy(v.set(-2.30, 1.18, 0).applyMatrix4(car.matrixWorld)); rc.up.set(0, 1, 0).transformDirection(car.matrixWorld); rc.lookAt(v.set(-40, .1, 0).applyMatrix4(car.matrixWorld)); rc.updateMatrixWorld();
+    const was = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const tm = R.toneMapping, sa = R.shadowMap.autoUpdate, rt = R.getRenderTarget(); R.toneMapping = T.NoToneMapping; R.shadowMap.autoUpdate = false; const mu = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; R.setRenderTarget(this.rt); R.render(scene, rc); scene.matrixWorldAutoUpdate = mu; R.setRenderTarget(rt); R.toneMapping = tm; R.shadowMap.autoUpdate = sa; hide.forEach((o, i) => o.visible = was[i]);
   }
-  // image de l'arriere ; every : une image sur combien
-  mirror(R, scene, car, every, hide) {
-    if (!this.on) return; if (this.n++ % every) return; const rc = this.rc, v = this.v; if (rc.coordinateSystem !== R.coordinateSystem) { rc.coordinateSystem = R.coordinateSystem; } car.updateWorldMatrix(true, false); rc.position.copy(v.set(-2.30, 1.18, 0).applyMatrix4(car.matrixWorld)); rc.up.set(0, 1, 0).transformDirection(car.matrixWorld); rc.lookAt(v.set(-40, .1, 0).applyMatrix4(car.matrixWorld)); rc.updateMatrixWorld();
-    const was = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const tm = R.toneMapping, sa = R.shadowMap.autoUpdate, rt = R.getRenderTarget(); R.toneMapping = T.NoToneMapping; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.rt); R.render(scene, rc); R.setRenderTarget(rt); R.toneMapping = tm; R.shadowMap.autoUpdate = sa; hide.forEach((o, i) => o.visible = was[i]);
-  }
-  dispose() { this.junk.forEach(g => g.dispose()); this.mats.forEach(m => m.dispose()); this.lab.dispose(); this.t.dispose(); this.rt.dispose(); }
+  dispose() { this.junk.forEach(g => g.dispose()); this.mats.forEach(m => m.dispose()); this.lab.dispose(); this.ds.dispose(); this.rt.dispose(); }
 }
