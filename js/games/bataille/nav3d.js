@@ -217,6 +217,8 @@ export function createNavRenderer(canvas) {
   }
   const FM = {}; const flagM = c => FM[c] || (FM[c] = (() => { for (const v of vis.values()) for (const f of v.o.flags) if (f.material.color.getHexString() === new T.Color(c).getHexString()) return f.material; return shipObject('faering', 'viking', c).flags[0].material; })());
   let mode3 = 'place';
+  // Un navire impossible à dessiner ne doit jamais bloquer la carte, la caméra et les autres navires.
+  const faults = new Set(); function safe(s, f) { try { f(); } catch (e) { if (!faults.has(s.type)) { faults.add(s.type); console.error('Dessin impossible : ' + s.type, e); } } }
 
   function draw(view) {
     const B = view.B; if (!B || !map) return; resize(); clock(); const now = performance.now() / 1000, dt = clamp(now - (lastDraw || now - 0.016), 0.001, 0.1); lastDraw = now; if (bB !== B) bind(B); lastT = now; mode3 = view.zone ? 'place' : 'battle';
@@ -224,8 +226,8 @@ export function createNavRenderer(canvas) {
     if (mode3 === 'battle') { if (film) filmStep(B, now); else if (follow) followStep(B, now); } place(dt); if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-dt * 7); camera.updateMatrixWorld(); }
     const farInk = eye.z > 1.25; for (const k of world.inks) k.visible = farInk && gfx.q > 0; const viewR = W / eye.z; sky.aim(eye.x, eye.y, clamp(viewR * 0.62, 60, 620)); rain.material.uniforms.c.value.set(eye.x, 0, eye.y);
     crowd.det = eye.z > 4.2 ? 0.8 : 0.55; crowd.begin(); wn = 0; const nearCam = eye.z > 1.5;
-    effects(B); for (const s of B.ships) drawShip(B, s, view, now, dt, view.alpha || 0);
-    for (const s of B.ships) { const v = vis.get(s.id); if (v && v.o.G.visible && s.state === 'ok') { const [sx, sy] = toScreen(v.x, v.y); drawMen(B, s, v, nearCam && sx > -80 && sx < W + 80 && sy > -60 && sy < H + 120, dt); sailors(s, v, nearCam); } }
+    effects(B); for (const s of B.ships) safe(s, () => drawShip(B, s, view, now, dt, view.alpha || 0));
+    for (const s of B.ships) { const v = vis.get(s.id); if (v && v.o.G.visible && s.state === 'ok') safe(s, () => { const [sx, sy] = toScreen(v.x, v.y); drawMen(B, s, v, nearCam && sx > -80 && sx < W + 80 && sy > -60 && sy < H + 120, dt); sailors(s, v, nearCam); }); }
     // morts : tombent sur le pont ou à la mer
     for (const [t, m] of men) if (m.seen !== now) { men.delete(t); if (m.w && corpses.length < 90) { const sh = shipById.get(m.sid), k = troopKit(t.t, sh ? sh.civ : 'grece'); const v = sh && vis.get(sh.id); corpses.push({ k: 'dead', kit: k, sid: v && sh.state === 'ok' ? m.sid : 0, lx: m.x, ly: m.y, lz: m.z, x: m.w[0], y: m.w[1], z: m.w[2], a: m.yaw, t0: U.uT.value, team: t.team, ph: m.ph, pk: v ? v.pk : 1 }); } }
     corpses = corpses.filter(c => U.uT.value - c.t0 < (c.k === 'swim' ? 6 : 3.2)); for (const c of corpses) { const ag = U.uT.value - c.t0; if (ag < 0) continue; if (c.k === 'swim') { const k = crewKit(c.civ); crowd.add(k.key, k.def, c.x + Math.cos(c.a) * ag * 2.5, -1.9 + Math.sin(ag * 3) * 0.25 - Math.max(0, ag - 4.5) * 2, c.z + Math.sin(c.a) * ag * 2.5, c.a, PS * 0.9, 6, c.a, 0, 1, TEAM[c.team], false); if (ag < 0.2) puffs.splash(c.x, c.z, 2); continue; } const v = c.sid ? vis.get(c.sid) : null; let x = c.x, y = c.y, z = c.z, a = c.a; if (v && v.o.G.visible) { _w.set(c.lx, c.ly, c.lz).applyMatrix4(v.o.inner.matrixWorld); x = _w.x; y = _w.y; z = _w.z; a += v.a; } else y = Math.max(-3, y - ag * 5); crowd.add(c.kit.key, c.kit.def, x, y, z, a, PS * c.pk * (ag > 2.6 ? 1 - (ag - 2.6) / 0.6 : 1), 5, c.ph, c.t0, 1, TEAM[c.team], false); }

@@ -105,7 +105,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
   const menuCv = el('canvas', 'nv-cv'); menuCv.style.display = 'none'; root.appendChild(menuCv);   // mer animée derrière les menus
   const R = createNavRenderer(canvas);
   R.onFilm = () => { if (mode === 'battle') battleUI(); };
-  if (typeof location !== 'undefined' && /[?&]debug\b/.test(location.search)) window.__nav = { R, get B() { return B; }, camp: (id, i) => campBrief(id, i, true), play: (id, i) => setupCamp(id, i), hub: id => campHub(id), tree: id => (id === 'terre' ? landTree() : navTree(id)), get save() { return save; } };   // essais automatiques
+  if (typeof location !== 'undefined' && /[?&]debug\b/.test(location.search)) window.__nav = { R, get B() { return B; }, camp: (id, i) => campBrief(id, i, true), play: (id, i) => setupCamp(id, i), land: i => startLand(i), hist: li => setupCampaign(li, false), brief: li => brief(li, { noCine: true }), free: o => { Object.assign(free, o); setupFree(); }, get game() { return game; }, get mode() { return mode; }, hub: id => campHub(id), tree: id => (id === 'terre' ? landTree() : navTree(id)), get save() { return save; } };   // essais automatiques
   const top = el('div', 'nv-top'); root.appendChild(top);
   const bottom = el('div', 'nv-bottom'); root.appendChild(bottom);
   const logEl = el('div', 'nv-log'); root.appendChild(logEl);
@@ -254,6 +254,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
   }
   // Cinématique du chapitre (au début de sa première bataille), puis celle de la bataille, puis le briefing.
   function campBrief(id, i, seenOk = false) {
+    menuMode();
     const C = campOf(id), p = progOf(id), L = C.levels[i], per = Math.ceil(C.levels.length / C.chapters.length);
     if (!seenOk) {
       const chc = i % per === 0 ? C.chapters[Math.floor(i / per)].cine : null;
@@ -323,6 +324,8 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     const show = () => campResult('qin', i, won, stars, res, null);
     if (won && L.cineAfter && CINES[L.cineAfter] && !save.seen[L.cineAfter]) playCine(L.cineAfter, show); else show();
   }
+  // Navires vidés de leurs hommes : ni coulés ni pris, mais perdus.
+  function drift(Bt, add) { const n = t => Bt.ships.filter(s => s.derelict && s.state === 'ok' && (s.origTeam == null ? s.team : s.origTeam) === t).length; if (n(1)) add('Navires ennemis à la dérive', n(1)); if (n(0)) add('Vos navires à la dérive', n(0)); }
   function campResult(id, i, won, stars, res, Bt) {
     const C = campOf(id), L = C.levels[i];
     panel(won ? 'Victoire !' : Bt && Bt.winner === -1 ? 'Match nul' : 'Défaite', box => {
@@ -332,7 +335,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
       if (Bt) {
         const kv = el('div', 'nv-kv');
         const add = (k, v) => { kv.appendChild(el('span', '', k)); kv.appendChild(el('span', '', String(v))); };
-        add('Navires ennemis coulés', Bt.stats.sunk[1]); add('Navires ennemis pris', Bt.stats.captures[0]); add('Vos navires coulés', Bt.stats.sunk[0]);
+        add('Navires ennemis coulés', Bt.stats.sunk[1]); add('Navires ennemis pris', Bt.stats.captures[0]); add('Vos navires coulés', Bt.stats.sunk[0]); drift(Bt, add);
         if (Bt.teams[1].doc && DOCTRINES[Bt.teams[1].doc]) add('Stratégie ennemie', DOCTRINES[Bt.teams[1].doc].n);
         box.appendChild(kv);
       }
@@ -402,7 +405,14 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
       const end = el('div', 'bt-end'); end.appendChild(btn('Retour', home)); box.appendChild(end);
     }, true);
   }
+  // Retour aux menus : plus de bataille en cours derrière la fenêtre.
+  function menuMode() {
+    if (mode === 'menu') return;
+    mode = 'menu'; B = null; game = null; sel = 0; paused = false; clearLog(); setBottom([]);
+    setTop([btn('← Jeu terrestre', () => exit()), el('div', 'nv-grow'), fsBtn()]);
+  }
   function levels(e) {
+    menuMode();
     const E = ERAS[e];
     panel(E.n, box => {
       box.appendChild(el('p', '', E.desc));
@@ -423,6 +433,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
 
   // ---------- Briefing ----------
   function brief(li, opts = {}) {
+    menuMode();
     const L = LEVELS[li], E = ERAS[L.era];
     if (L.cine && !save.seen[L.cine] && !opts.noCine) { playCine(L.cine, () => brief(li, { noCine: true })); return; }
     const foe = CIVS[L.foeCiv || L.foe];
@@ -656,6 +667,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     if (hud.panel) { const s = hud.panel._ship; if (!N.active(s) || s.team !== 0) { sel = 0; battleUI(); } else hud.panel._stat.textContent = shipStat(s); }
   }
   function battleMenu() {
+    if (mode !== 'battle') return;
     const was = paused; paused = true;
     panel('Pause', box => {
       const end = el('div', 'bt-end');
@@ -710,7 +722,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
       add('Navires ennemis coulés', B.stats.sunk[1]);
       add('Navires ennemis pris', B.stats.captures[0]);
       add('Vos navires coulés', B.stats.sunk[0]);
-      add('Vos navires pris', B.stats.captures[1]);
+      add('Vos navires pris', B.stats.captures[1]); drift(B, add);
       add('Durée', `${Math.floor(B.t / 60)} min ${Math.floor(B.t % 60)} s`);
       if (B.teams[1].doc && DOCTRINES[B.teams[1].doc]) add('Stratégie ennemie', DOCTRINES[B.teams[1].doc].n);
       box.appendChild(kv);
@@ -736,7 +748,8 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     save.seen[key] = true; persist();
     closePanel();
     cineEl = true;
-    cineStop = runCine(root, key, () => { cineEl = cineStop = null; if (!destroyed) done(); });
+    let ended = false; const fin = () => { if (ended) return; ended = true; cineEl = cineStop = null; if (!destroyed) done(); };
+    try { const stop = runCine(root, key, fin); if (!ended) cineStop = stop; } catch (e) { console.error('cinématique', key, e); root.querySelectorAll(':scope > .cn').forEach(c => c.remove()); fin(); }
   }
 
   // Repère d'ordre : un cercle qui se resserre là où l'on a touché.
@@ -750,6 +763,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     if (!B || (mode !== 'place' && mode !== 'battle')) return;
     canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
     const [x, y] = local(e);
+    if (e.isPrimary) { pts.clear(); pinch = null; }   // premier doigt : on oublie un ancien toucher resté « posé »
     pts.set(e.pointerId, [x, y]);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; drag = null; return; }
     let shipDrag = null;
@@ -825,7 +839,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     else R.pan(-e.deltaX, 0);
   }
   function onKey(e) {
-    if (destroyed || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
+    if (destroyed || hidden || cineEl || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
     if (e.key === ' ' && mode === 'battle') { paused = !paused; battleUI(); e.preventDefault(); }
     else if (e.key === '+' || e.key === '=') R.zoomAt(1.2, canvas.clientWidth / 2, canvas.clientHeight / 2);
     else if (e.key === '-') R.zoomAt(1 / 1.2, canvas.clientWidth / 2, canvas.clientHeight / 2);
@@ -887,6 +901,7 @@ export function startNaval(host, { ctx, onExit, toggleFullscreen, playLand } = {
     clearTimeout(toastT);
     ro.disconnect();
     window.removeEventListener('keydown', onKey);
+    try { R.dispose(); } catch {}   // rend la surface 3D au navigateur (il n'en garde qu'une dizaine)
     root.remove();
   }
 

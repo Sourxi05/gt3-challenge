@@ -142,6 +142,7 @@ export async function startGame(ctx) {
     session.newMatch(keepArmy, { onlyMe: true, params: levelParams(progress, i) });
   }
 
+  if (window.__bt) window.__land = { session, ui, play: i => playLevel(i, false), setProgress: p => { progress = p; }, free: (s, o) => { scene = s; session.setLobby(o); if (s === 'defense') startDefense(); else session.newMatch(false, { onlyMe: true }); }, get panel() { return panel; } };   // essais automatiques
   const view = () => session.view;
   const myIndex = () => session.myIndex;
 
@@ -149,7 +150,7 @@ export async function startGame(ctx) {
 
   session.on('new', () => {
     const m = view();
-    clearSel(); tracing = null; speed = 1; acc = 0; renderer.clearEffects();
+    clearSel(); tracing = null; speed = 1; acc = 0; skipping = false; renderer.clearEffects();
     if (m) {
       renderer.setMap(m.map);
       renderer.setAnchorLeft(!!m.def);
@@ -488,7 +489,9 @@ export async function startGame(ctx) {
   function onClear() { submit({ a: 'clear' }); clearSel(); refresh(); }
   function onReady() { const m = view(); if (m && myIndex() >= 0) submit({ a: 'ready', v: !session.ready[myIndex()] }); }
   function onSpeed() { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; refresh(); }
-  function onSkip() { if (!solo) return; let n = 0; while (view() && view().phase === 'battle' && n++ < 5000) session.step(); refresh(); }
+  // « Passer » : la fin de la bataille est calculée par petits bouts, pour ne jamais figer l'écran (cartes géantes).
+  let skipping = false;
+  function onSkip() { if (solo && !skipping && view() && view().phase === 'battle') { skipping = true; ui.toast('Calcul de la fin de la bataille…'); } }
   function onMenu() {
     const prev = panel;
     panel = 'pause';
@@ -542,6 +545,7 @@ export async function startGame(ctx) {
     if (!canLook()) return;
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (e.isPrimary) { pointers.clear(); pinch = null; }   // premier doigt : on oublie un ancien toucher resté « posé »
     pointers.set(e.pointerId, local(e));
     if (pointers.size === 2) { startPinch(); return; }
     if (pointers.size > 2) return;
@@ -710,7 +714,7 @@ export async function startGame(ctx) {
   }
 
   function onKey(e) {
-    if (naval || !active || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
+    if ((naval && !qinLand) || !active || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
     if (e.key === '+' || e.key === '=') { renderer.zoomAt(1.2, canvas.clientWidth / 2, canvas.clientHeight / 2); return; }
     if (e.key === '-') { renderer.zoomAt(1 / 1.2, canvas.clientWidth / 2, canvas.clientHeight / 2); return; }
     if (e.key === '0') { renderer.fullView(); return; }
@@ -781,15 +785,16 @@ export async function startGame(ctx) {
     const dt = Math.min(250, now - last); last = now;
     session.update();
     const m = view();
-    const paused = solo && panel === 'pause';
+    const paused = solo && !!panel;   // seul : aucune bataille ne continue derrière un menu
     if (m && m.phase === 'battle' && !paused) {
-      acc += dt * speed;
+      if (skipping) { const t1 = performance.now(); while (view().phase === 'battle' && performance.now() - t1 < 40) session.step(); acc = 0; }
+      else acc += dt * speed;
       let n = 0;
       while (acc >= TICK_MS && n++ < 40) { session.step(); acc -= TICK_MS; if (view().phase !== 'battle') break; }
       if (now - hudTimer > 250) { hudTimer = now; refresh(); }
-    } else acc = 0;
+    } else { acc = 0; if (!m || m.phase !== 'battle') skipping = false; }
     if (m && m.phase === 'result' && !panel) { refresh(); showResult(); }
-    if (ui.covered()) return;
+    if (ui.covered() || (skipping && view() && view().phase === 'battle')) return;
     const hide = m && m.phase === 'placement' && m.params.mode === 'duel';
     renderer.draw({ match: m, myIndex: myIndex(), now, alpha: Math.min(1, acc / TICK_MS), selUnit, tracing, group: group.size ? group : null,
       ghost, drag: drag && drag.kind === 'unit' && drag.moved ? drag : null, hideEnemies: hide });
@@ -801,7 +806,8 @@ export async function startGame(ctx) {
     session.setLobby({ seed: randomSeed() });
     try { progress = loadProgress(await ctx.load('campagne')); } catch {}
     let resumed = false;
-    if (ctx.resume) { try { resumed = session.restore(await ctx.load('partie')); } catch {} }
+    // Une bataille de Qin ne se reprend que depuis sa campagne (sinon elle compterait pour la campagne terrestre).
+    if (ctx.resume) { try { const s = await ctx.load('partie'); if (!(s && s.params && s.params.camp && s.params.theme === 'chine')) resumed = session.restore(s); } catch {} }
     if (resumed && view() && view().params.camp) scene = 'camp';
     else if (resumed && view() && view().def) scene = 'defense';
     else if (resumed) scene = solo ? 'free' : 'online';
@@ -836,6 +842,7 @@ export async function startGame(ctx) {
       window.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('keydown', onKey);
       canvas.removeEventListener('wheel', onWheel);
+      try { renderer.dispose(); } catch {}
       root.remove();
     },
   };
