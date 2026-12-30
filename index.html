@@ -2,41 +2,32 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Choisissez votre jeu : Champ de bataille ou GT3 Challenge</title>
-<meta name="description" content="Deux jeux en français, gratuits, dans le navigateur : Champ de bataille (stratégie) et GT3 Challenge (course automobile 3D).">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GT3 Challenge</title>
+<meta name="description" content="Jeu de course automobile 3D en français, pensé pour iPad. On pilote une GT3 contre 22 adversaires, avec dégâts visibles et arrêts aux stands, sur Spa-Francorchamps, Silverstone, Paul Ricard, Magny-Cours, la Nordschleife du Nürburgring et Le Mans, reconstruits à partir de données réelles. Course libre, campagne avec qualifications et points, essais libres. Simulation de course, racing game, circuit, style réaliste.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="fonts/fonts.css">
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#14171a;color:#fff;font:500 19px/1.35 "Saira Condensed","Avenir Next Condensed","Arial Narrow",sans-serif}
-body{display:flex;flex-direction:column}
-h1{margin:0;padding:max(14px,env(safe-area-inset-top)) 24px 14px;font-size:22px;font-weight:600;text-align:center}
-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-width:0;min-height:0;overflow:hidden;color:#fff;text-decoration:none;
-  padding:28px max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:#14171a center/cover}
-a::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,12,14,.9) 78%)}
-a>*{position:relative}
-#bataille{background-image:url(images/choix-bataille.jpg)}
-#gt3{background-image:url(images/choix-gt3.jpg);background-position:58% center}
-h2{margin:0;font-size:clamp(38px,5.4vw,68px);line-height:.95;text-wrap:balance}
-#bataille h2{font-family:Georgia,Palatino,serif;font-size:clamp(32px,4.5vw,56px);color:#f7dc8e}
-#gt3 h2{font:italic 700 clamp(42px,6vw,76px)/.95 "Saira Extra Condensed","Arial Narrow",sans-serif}
-p{margin:0;max-width:44ch}
-.go{align-self:flex-start;margin-top:8px;min-height:52px;padding:0 30px;display:flex;align-items:center;font-weight:700;font-size:22px}
-#bataille .go{background:#e9b949;color:#241a0c}
-#gt3 .go{background:#d3231a}
-a:active .go{filter:brightness(.85)}
-a:focus-visible{outline:4px solid #fff;outline-offset:-6px}
-@media (orientation:portrait){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-@media (max-height:480px){h1{padding-block:8px;font-size:18px}a{padding-block:14px}.go{min-height:44px;margin-top:2px}p{font-size:17px}}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>À quoi voulez-vous jouer ?</h1>
-<main>
-  <a id="bataille" href="champ-de-bataille.html"><h2>Champ de bataille</h2><p>Stratégie. Placez vos troupes ou vos navires, puis regardez la bataille se jouer.</p><span class="go">Jouer</span></a>
-  <a id="gt3" href="gt3.html"><h2>GT3 Challenge</h2><p>Course automobile 3D. Six circuits réels, 22 adversaires.</p><span class="go">Jouer</span></a>
-</main>
+<canvas id="gl"></canvas>
+<div id="shade"></div>
+<main id="ui"></main>
+<section id="hud" hidden>
+  <div id="tl"><div id="pos"><b id="p">–</b><span id="pn"></span></div><div id="lap"></div><ol id="tower"></ol></div>
+  <div id="tr"><dl id="times"></dl><svg id="map" width="196" height="196" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+  <div id="lights" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div id="tag" hidden><span></span><b><i></i></b></div>
+  <div id="radio" aria-live="polite" hidden></div><button id="rear" class="ctl">Derrière</button><div id="msg" aria-live="polite"></div><div id="corner"></div>
+  <div id="gauge"><div id="state"><p id="fuel" hidden></p><svg id="carst" viewBox="0 0 60 106" aria-hidden="true"><path d="M20 8h20l4 8H16Z"/><path d="M42 8h5v24h-7l-1-14Z"/><path d="M40 36h7v32h-7Z"/><path d="M40 72h7v22h-6l-2-9Z"/><path d="M21 86h18l3 10H18Z"/><path d="M20 72h-7v22h6l2-9Z"/><path d="M20 36h-7v32h7Z"/><path d="M18 8h-5v24h7l1-14Z"/><rect x="5" y="17" width="7" height="17"/><rect x="48" y="17" width="7" height="17"/><rect x="5" y="71" width="7" height="18"/><rect x="48" y="71" width="7" height="18"/><rect x="11" y="99" width="38" height="5"/></svg></div><div id="rev"><i></i></div><b id="gear">1</b><div><span id="spd">0</span><small>km/h</small></div></div>
+  <div id="zone"></div>
+  <div id="wheel"><svg viewBox="0 0 200 140"><path d="M100 12c-52 0-88 22-88 58s36 58 88 58 88-22 88-58-36-58-88-58Z" fill="none" stroke="currentColor" stroke-width="13"/><path d="M22 70h42l14 34h44l14-34h42" fill="none" stroke="currentColor" stroke-width="11"/><path d="M94 6h12v13H94z" fill="#e0261c"/></svg></div>
+  <button id="left" class="ctl" aria-label="Gauche"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button id="right" class="ctl" aria-label="Droite"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+  <button id="brake" class="ctl ped">Frein</button><button id="gas" class="ctl ped">Gaz</button>
+  <button id="dn" class="ctl sh" aria-label="Rapport inférieur">–</button><button id="up" class="ctl sh" aria-label="Rapport supérieur">+</button>
+  <nav id="tools"><button data-a="pit" id="pitb" aria-pressed="false">Stand</button><button data-a="pause">Pause</button><button data-a="cam">Caméra</button><button data-a="reset">Replacer</button><button data-a="end" id="endq" hidden>Terminer la séance</button></nav>
+</section>
+<section id="over" hidden></section>
+<section id="load"><h1>GT3 Challenge</h1><p id="lt">Chargement du jeu</p><div><i id="lb"></i></div></section>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
