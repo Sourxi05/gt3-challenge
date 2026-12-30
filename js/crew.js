@@ -6,20 +6,20 @@ import { LIVERIES, NUMBERS } from './cars.js';
 import { People } from './people.js';
 import { BOXES } from './pit.js';
 import { GAR } from './pitworld.js';
-import { boxOf, MYBOX } from './pitstop.js';
 import { CAR } from './physics.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, R = Math.random, lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 export class Crew {
   constructor(world, session, pick, snd, mine = null) {
-    this.w = world; this.S = session; this.P = world.trk.pit; this.snd = snd; this.objs = []; this.all = []; this.time = 0; if (!this.P) return; const P = this.P, lv = id => id === 0 ? pick : id === pick ? 0 : id;
-    this.team = Array.from({ length: BOXES }, (_, k) => { const ids = session.cars.map(c => c.id).filter(i => boxOf(i) === k), l = LIVERIES[lv(ids[0] ?? (k * 2) % 23)]; return { k, ids, num: ids.map(i => NUMBERS[lv(i)]), a: mine && k === MYBOX ? mine.a : l[0], b: mine && k === MYBOX ? mine.b : l[1], c: mine && k === MYBOX ? mine.c : l[2], me: k === MYBOX }; });
+    this.w = world; this.S = session; this.P = world.trk.pit; this.snd = snd; this.objs = []; this.all = []; const MB = this.mb = session.cars[0].box; this.time = 0; if (!this.P) return; const P = this.P, lv = id => id === 0 ? pick : id === pick ? 0 : id;
+    if (session.net) { this.team = Array.from({ length: BOXES }, (_, k) => { const c = session.cars.find(q => q.box === k), n = c ? c.look.car : (k * 2 + 1) % 23, d = c?.look.deco, l = LIVERIES[n]; return { k, ids: c ? [c.id] : [], num: [NUMBERS[n]], a: d?.a || l[0], b: d?.b || l[1], c: d?.c || l[2], me: k === MB, nom: c?.name }; }); this.signs(); this.people(); this.tools(); return; }
+    this.team = Array.from({ length: BOXES }, (_, k) => { const ids = session.cars.map(c => c.id).filter(i => session.cars[i].box === k), l = LIVERIES[lv(ids[0] ?? (k * 2) % 23)]; return { k, ids, num: ids.map(i => NUMBERS[lv(i)]), a: mine && k === MB ? mine.a : l[0], b: mine && k === MB ? mine.b : l[1], c: mine && k === MB ? mine.c : l[2], me: k === MB }; });
     this.signs(); this.people(); this.tools();
   }
   add(o) { o.userData.dyn = true; this.w.scene.add(o); this.objs.push(o); this.w.night.wrap(o); return o; }
   at(u, e, y = 0) { const p = this.P.pos(u, e); return [p.x, this.P.height(u, e) + y, p.z]; }
   // enseigne au-dessus de chaque garage, cadre et numero peints au sol
   signs() {
-    const P = this.P, c = canvas(1024, 1536), x = c.getContext('2d'); this.team.forEach((t, k) => { const y = k * 128; x.fillStyle = t.a; x.fillRect(0, y, 1024, 128); x.fillStyle = t.b; x.fillRect(0, y + 104, 1024, 10); x.beginPath(); x.moveTo(760, y); x.lineTo(1024, y); x.lineTo(1024, y + 104); x.lineTo(700, y + 104); x.fill(); const l = new T.Color(t.a), dark = l.r * .3 + l.g * .6 + l.b * .1 > .35; x.fillStyle = dark ? '#101214' : '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = 'italic 900 74px "Arial Narrow",Arial'; x.fillText(t.me ? 'VOTRE ÉCURIE' : t.num.map(n => 'N° ' + n).join('   '), 40, y + 55); const m = new T.Color(t.b), d2 = m.r * .3 + m.g * .6 + m.b * .1 > .35; x.fillStyle = d2 ? '#101214' : '#fff'; x.textAlign = 'center'; x.fillText(t.me ? 'N° ' + t.num[0] : 'STAND ' + (k + 1), 880, y + 55, 240); });
+    const P = this.P, c = canvas(1024, 1536), x = c.getContext('2d'); this.team.forEach((t, k) => { const y = k * 128; x.fillStyle = t.a; x.fillRect(0, y, 1024, 128); x.fillStyle = t.b; x.fillRect(0, y + 104, 1024, 10); x.beginPath(); x.moveTo(760, y); x.lineTo(1024, y); x.lineTo(1024, y + 104); x.lineTo(700, y + 104); x.fill(); const l = new T.Color(t.a), dark = l.r * .3 + l.g * .6 + l.b * .1 > .35; x.fillStyle = dark ? '#101214' : '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = 'italic 900 74px "Arial Narrow",Arial'; x.fillText(t.me ? 'VOTRE ÉCURIE' : t.nom ? t.nom.toUpperCase() : t.num.map(n => 'N° ' + n).join('   '), 40, y + 55, 650); const m = new T.Color(t.b), d2 = m.r * .3 + m.g * .6 + m.b * .1 > .35; x.fillStyle = d2 ? '#101214' : '#fff'; x.textAlign = 'center'; x.fillText(t.me ? 'N° ' + t.num[0] : 'STAND ' + (k + 1), 880, y + 55, 240); });
     const map = tex(c, { rep: false }), G = new Geo(), M = new Geo(), hb = u => Math.max(P.height(u - 4, P.fac - .4), P.height(u, P.fac - .4), P.height(u + 4, P.fac - .4)) + .02;
     this.team.forEach((t, k) => { const u = P.ub[k], w = Math.min(P.pitch * .62, 9.6) / 2 / P.ds, q = (a, y) => { const p = P.pos(a, P.fac - .05), h = P.height(a, P.fac - .4); return [p.x, h + y, p.z]; }, v1 = 1 - k / 12 - .002, v0 = v1 - .079; G.quad(q(u - w, GAR.h + .16), q(u + w, GAR.h + .16), q(u + w, GAR.h + 1.06), q(u - w, GAR.h + 1.06), P.sd < 0 ? [0, v0, 1, v0, 1, v1, 0, v1] : [1, v0, 0, v0, 0, v1, 1, v1]);
       const A = lin(t.a), B = lin(t.b), L = 3.3 / P.ds, e0 = P.eb - 1.45, e1 = P.eb + 1.45, s = (u0, u1, a, b, col, y = .02) => { const n = 4; for (let i = 0; i < n; i++) { const g = u0 + (u1 - u0) * i / n, h = u0 + (u1 - u0) * (i + 1) / n; M.quad(this.at(g, a, y), this.at(g, b, y), this.at(h, b, y), this.at(h, a, y), undefined, col); } }, li = .11 / P.ds, f = t.me ? 1 : .8; const cA = A.map(v => v * f), cB = B.map(v => v * f);
@@ -35,9 +35,9 @@ export class Crew {
     for (let k = 0; k < BOXES; k++) { const u = P.ub[k], f = P.fac, near = f - .75;
       // quatre pistolets, un homme au panneau, un ingenieur dans le garage ; l'equipe du joueur a en plus deux aides
       mk(k, 'roue', u + 2.6 * m, near, L, 'idle', { w: 1 }); mk(k, 'roue', u - 2.6 * m, near, L, 'regarde', { w: 3 }); mk(k, 'roue', u + 4.4 * m, near - .1, L + .3, 'regarde', { w: 0 }); mk(k, 'roue', u - 4.3 * m, near - .1, L - .3, 'idle', { w: 2 }); mk(k, 'panneau', u + 4.3 * m, P.eb + 1.0, Math.PI, 'idle'); mk(k, 'ingenieur', u + 1.3 * m, f + GAR.d - 1.5, Math.PI / 2, 'travaille');
-      if (k === MYBOX) { mk(k, 'aide', u - .4 * m, f + 1.2, L, 'regarde'); mk(k, 'ingenieur', u - 1.6 * m, f + GAR.d - 1.6, Math.PI / 2, 'travaille'); } }
+      if (k === this.mb) { mk(k, 'aide', u - .4 * m, f + 1.2, L, 'regarde'); mk(k, 'ingenieur', u - 1.6 * m, f + GAR.d - 1.6, Math.PI / 2, 'travaille'); } }
     // passants : ils traversent la voie entre les garages et le muret
-    for (let i = 0; i < 8; i++) { const k = [MYBOX - 1, MYBOX - 3, MYBOX + 2, MYBOX - 2, MYBOX - 5, MYBOX + 4, MYBOX, MYBOX + 6][i], u = P.ub[k] + (R() < .5 ? -1 : 1) * P.pitch * .42 * m; mk(k, 'passant', u, P.fac - .5, L, 'idle', { wait: 1 + R() * 9, side: 1, load: i % 3 === 0 }); }
+    for (let i = 0; i < 8; i++) { const k = (this.mb + [-1, -3, 2, -2, -5, 4, 0, 6][i] + BOXES) % BOXES, u = P.ub[k] + (R() < .5 ? -1 : 1) * P.pitch * .42 * m; mk(k, 'passant', u, P.fac - .5, L, 'idle', { wait: 1 + R() * 9, side: 1, load: i % 3 === 0 }); }
     this.pp = new People(this.w, this.all.length);
   }
   tools() {

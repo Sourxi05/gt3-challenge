@@ -28,6 +28,10 @@
 </section>
 <section id="over" hidden></section>
 <section id="load"><h1>GT3 Challenge</h1><p id="lt">Chargement du jeu</p><div><i id="lb"></i></div></section>
-<script type="module" src="js/main.js"></script>
+<script type="module">
+  // compte et parties en ligne ; si le service ne repond pas, le jeu demarre quand meme
+  try { const [{ compte }, { Panneau }] = await Promise.all([import('./compte/compte.js'), import('./compte/panneau.js')]); await compte.pret(2500); window.compte = compte; window.Panneau = Panneau; } catch (e) { console.warn('compte', e); }
+  await import('./js/main.js');
+</script>
 </body>
 </html>

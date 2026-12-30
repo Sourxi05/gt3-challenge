@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Champ de bataille</title>
-<meta name="description" content="Jeu de stratégie en français : achetez vos troupes, placez-les sur la carte, puis regardez la bataille se jouer. Campagnes, mode libre, défense du royaume et batailles navales.">
+<meta name="description" content="Jeu de stratégie en français, en 3D : achetez vos troupes, placez-les sur la carte, puis regardez la bataille se jouer. Campagnes, mode libre, défense du royaume, batailles navales et parties en ligne entre amis.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -16,26 +16,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f1e6cf;
 <body>
 <div id="jeu"></div>
 <div id="attente"><p id="texte">Chargement de Champ de bataille…</p><a href="./">Revenir au choix du jeu</a></div>
-<script type="module">
-  // Lance Champ de bataille en solo : pas de réseau, sauvegardes dans le navigateur.
-  const moi = { fp: 'solo', name: 'Joueur' }, cle = k => 'bataille.' + k;
-  let partie = null;
-  const ctx = {
-    me: moi, players: [moi], isHost: true, mode: 'duel', gid: 'site', resume: false, horsLigne: true,
-    mount: document.getElementById('jeu'),
-    send() {}, onMessage() {}, onPlayerStatus() {}, toast() {},
-    save(k, v) { try { localStorage.setItem(cle(k), JSON.stringify(v)); } catch {} },
-    async load(k) { try { return JSON.parse(localStorage.getItem(cle(k))); } catch { return null; } },
-    leave() { if (partie) { partie.destroy(); partie = null; } location.href = './'; },
-  };
-  try {
-    const { default: jeu } = await import('./js/games/bataille/index.js');
-    partie = await jeu.start(ctx);
-    document.getElementById('attente').remove();
-  } catch (e) {
-    console.error(e);
-    document.getElementById('texte').textContent = 'Le jeu n’a pas pu démarrer. Rechargez la page pour réessayer.';
-  }
-</script>
+<script type="module" src="js/bataille-site.js"></script>
 </body>
 </html>

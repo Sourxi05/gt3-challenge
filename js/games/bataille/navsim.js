@@ -295,7 +295,7 @@ export function addShip(B, type, team, x, y, a, opts = {}) {
     stamina: d.stamina, fatigue: 0, oarDmg: 0, sailDmg: 0, fire: 0, leak: 0, aground: 0, embed: 0, backT: 0, ramCd: 0,
     links: [], lashed: false, state: 'ok', sinkT: 0, derelict: false, escort: !!opts.escort, escaped: false, disguised: false, ignite: 0, vet,
     goal: null, tgt: 0, shootTgt: 0, thinkT: B.R() * 0.5, pathPts: null, pathT: 0, blind: 0, oarPhase: B.R() * TAU, sailUp: d.sail > 0,
-    fres: 1 - up('fire') / 100 * 0.75, lastHitBy: -1, kills: 0, value: d.cost, origTeam: team, wantBoard: 0, capT: 0, list: 0, sinkX: 0,
+    fres: 1 - up('fire') / 100 * 0.75, lastHitBy: -1, kills: 0, value: d.cost, origTeam: team, nT0: troops.length, wantBoard: 0, capT: 0, list: 0, sinkX: 0,
   };
   const nG = d.guns || 0;
   for (let i = 0; i < nG; i++) { s.gl.push(2 + (i * 11 / Math.max(1, nG)) % 11); s.gr.push(2 + ((i + 0.5) * 11 / Math.max(1, nG)) % 11); }
@@ -508,6 +508,16 @@ const byId = (B, id) => B.ships.find(s => s.id === id);
 // =================================================================================================================
 const alive = s => s.state === 'ok';
 export const active = s => s.state === 'ok' && !s.derelict && !s.escaped;
+// Reste-t-il assez d'hommes pour mener ce navire au combat ? Des soldats, ou à défaut des canonniers, ou des rameurs derrière un éperon.
+export function manned(s) {
+  if (s.troops.length) return true;
+  if (s.crew <= 0) return false;
+  if (s.d.flags.includes('fireship') || s.d.flags.includes('straw')) return true;
+  if (!s.nT0) return true;                                                          // il n'a jamais eu de soldats
+  if (s.d.guns || s.d.weapons.length) return s.crew >= s.crewMax * 0.3;
+  if (s.d.ram >= 1) return s.crew >= s.crewMax * 0.45;
+  return false;
+}
 const teamTroops = (s, team) => s.troops.filter(t => t.team === team);
 const fighters = s => s.troops.filter(t => t.team === s.team);
 function maxSpeedOf(B, s) {
@@ -524,6 +534,7 @@ function maxSpeedOf(B, s) {
   if (!d.oar && v < 0.7) v = 0.7; // voile seule : on se déhale lentement même face au vent
   // voies d'eau : un navire qui s'enfonce ralentit
   const hp = s.hull / s.hullMax; if (hp < 0.4) v *= 0.55 + hp;
+  if (s._far) v *= 1.4;   // loin de l'ennemi, on force l'allure : les flottes se rencontrent plus vite
   v *= 1 + U(B, s, 'speed');
   if (d.flags.includes('topheavy') && B.wind.f > 0.6) v *= 0.8;
   s.sailUp = sail > oar * 0.9 && d.sail > 0;
@@ -570,6 +581,7 @@ export function step(B) {
   for (const f of B.ships) if (f.isFlag && active(f)) for (const s of near(B, f.x, f.y, 240)) if (s.team === f.team) s.auraT = 1;
   // IA (toutes les 0,25 s environ, décalées)
   for (const T of B.teams) if (T.ai) fleetThink(B, T);
+  for (const T of B.teams) if (B.tick % 20 === 3 + T.i * 7) assignFleet(B, T.i);
   for (const s of B.ships) if (active(s)) { s.thinkT -= DT; if (s.thinkT <= 0) { s.thinkT = 0.25; shipThink(B, s); } }
   for (const s of B.ships) if (s.state === 'ok') move(B, s);
   collisions(B);
@@ -1108,12 +1120,17 @@ function status(B, s) {
     let k = 0.35 * (s.d.len0 > 35 ? 2 : 1) * (s.d.flags.includes('topheavy') ? 3 : 1) * (s.lashed ? 2.5 : 1);
     damageHull(B, s, k * DT, -1, 'tempete');
   }
-  // navire vidé de son équipage : il dérive (il ne coule pas forcément)
-  if (!s.derelict && !s.troops.length && s.crew <= 0) {
-    s.derelict = true; s.goal = null; s.wantBoard = 0;
-    if (s.isFlag) flagLost(B, s);
-    say(B, `💀 ${nameOf(s)} n’a plus personne à bord : il dérive.`, s.team === 0 ? 1 : 0);
-  }
+  // Navire sans hommes pour le diriger : il ne coule pas, mais il part à la dérive et compte comme perdu.
+  if (!s.derelict && !manned(s)) {
+    s._loneT = s.crew > 0 ? (s._loneT || 0) + DT : 9;
+    if (s._loneT > 2.5) {
+      if (s.crew > 0) B.fx.push({ k: 'abandon', sid: s.id, x: s.x, y: s.y, n: Math.min(8, s.crew), t0: B.t, t1: B.t + 5 });
+      s.derelict = true; s.goal = null; s.wantBoard = 0; s.crew = 0; s.lashed = false; s.derT = B.t; B.lastCombatT = B.t;
+      for (const l of s.links.slice()) { const o = byId(B, l.id); if (o && o.team === s.team) unlink(s, o); }
+      if (s.isFlag) flagLost(B, s);
+      say(B, `💀 ${nameOf(s)} n’a plus d’hommes pour le diriger : il part à la dérive.`, s.team === 0 ? 1 : 0, s.d.cost > 120 ? 1 : 0);
+    }
+  } else s._loneT = 0;
   if (s.derelict && s.troops.length) { const t = s.troops[0].team; capture(B, s, t); }
   // brûlot : son équipage l'allume puis l'abandonne
   if (s.ignite > 0) { s.ignite += DT; s.fire = Math.max(s.fire, 80); s.crew = 0; if (s.ignite > 25) damageHull(B, s, 50 * DT, -1, 'feu'); }
@@ -1152,7 +1169,8 @@ function fortTarget(B, f, r) {
 export function fleetValue(B, team) { let v = 0; for (const s of B.ships) if (active(s) && s.team === team) v += s.value * (0.4 + 0.6 * s.hull / s.hullMax); return v; }
 function checkEnd(B) {
   const p = B.params, act = [0, 0];
-  for (const s of B.ships) if (active(s)) act[s.team]++;
+  // Un camp qui n'a plus que des épaves à la dérive (ou des bateaux de paille sans soldats) a perdu, tout de suite.
+  for (const s of B.ships) if (active(s) && !(s.d.flags.includes('straw') && !s.troops.length)) act[s.team]++;
   const end = (w, why) => { B.over = true; B.winner = w; B.reason = why; };
   const escorts = B.ships.filter(s => s.escort);
   if (p.goal === 'escorte') {
@@ -1160,6 +1178,7 @@ function checkEnd(B) {
     if (safe && safe + lost === escorts.length) return end(0, `${safe} navire${safe > 1 ? 's' : ''} escorté${safe > 1 ? 's' : ''} sur ${escorts.length} arrivé${safe > 1 ? 's' : ''} à bon port.`);
     if (lost === escorts.length) return end(1, 'Tous les navires escortés ont été perdus.');
   }
+  if (p.goal === 'escorte' && !act[1] && escorts.some(s => s.escaped || active(s))) return end(0, 'Plus aucun ennemi : la route est libre pour le convoi.');
   if (p.goal === 'amiral') {
     const f = B.ships.find(s => s.origTeam === 1 && s.isFlagOrig);
     if (f && (!active(f) || f.team !== 1)) return end(0, f.team === 0 ? `Le navire amiral ennemi a été pris à l’abordage !` : `Le navire amiral ennemi a été coulé.`);
@@ -1168,6 +1187,12 @@ function checkEnd(B) {
   if (!act[0] && !act[1]) return end(-1, 'Les deux flottes sont anéanties.');
   if (!act[0]) return end(1, 'Votre flotte est anéantie.');
   if (!act[1] && p.goal !== 'escorte') return end(0, p.goal === 'survivre' ? 'La flotte ennemie est anéantie avant la fin !' : 'La flotte ennemie est anéantie.');
+  // Plus rien à espérer : quand un camp est réduit à presque rien et ne combat plus, il abandonne (pas d'attente inutile).
+  if (B.tick % 20 === 0 && B.t > 30 && B.t - B.lastCombatT > 9 && p.goal !== 'escorte') {
+    const a = fleetValue(B, 0), b = fleetValue(B, 1);
+    if (b < a * 0.18) return end(0, 'Les derniers navires ennemis s’enfuient : la mer est à vous.');
+    if (a < b * 0.12 && p.goal !== 'survivre') return end(1, 'Vos derniers navires sont chassés du champ de bataille.');
+  }
   if (B.t >= B.maxT) {
     if (p.goal === 'survivre') return end(0, 'Vous avez tenu jusqu’au bout.');
     if (p.goal === 'escorte') return end(1, 'Les navires escortés ne sont pas arrivés à temps.');
@@ -1228,7 +1253,7 @@ function fleetThink(B, T) {
   }
   if (T.i === 0) return; // le joueur : postures individuelles (shipThink)
   // Personne ne se bat depuis longtemps : la flotte du bot passe à l'attaque (pas de face-à-face sans fin).
-  if (B.t > 35 && B.t - B.lastCombatT > 22 && ai.plan !== 'charge' && ai.plan !== 'escorte') {
+  if (B.t > 30 && B.t - B.lastCombatT > 14 && ai.plan !== 'charge' && ai.plan !== 'escorte') {
     for (const s of mine) { for (const l of s.links.slice()) if (l.kind === 'lash') { const o = byId(B, l.id); if (o) unlink(s, o); } s.lashed = false; s.ord = null; s.hold = 0; }
     ai.plan = 'charge'; ai.phase = 0; B.lastCombatT = B.t;
     say(B, 'Las d’attendre, l’ennemi lève l’ancre et passe à l’attaque !', 1, 1);
@@ -1254,7 +1279,7 @@ const PLANS = {
     for (const s of mine) {
       if (s.role === 'cache' && !s.sprung) {
         const close = B.ships.some(o => active(o) && o.team !== T.i && Math.hypot(o.x - s.x, o.y - s.y) < 210);
-        if (close || ai.t > 75) { s.sprung = 1; if (!ai.saidSpring) { ai.saidSpring = 1; say(B, '⚠ Embuscade ! Des navires cachés surgissent sur vos flancs.', 1, 1); } }
+        if (close || ai.t > 42) { s.sprung = 1; if (!ai.saidSpring) { ai.saidSpring = 1; say(B, '⚠ Embuscade ! Des navires cachés surgissent sur vos flancs.', 1, 1); } }
         ORD(s, s.sprung ? { k: 'engage' } : { k: 'hold' });
       } else ORD(s, ai.t < 12 ? { k: 'hold' } : { k: 'engage', mode: ranged(s.d) ? 'shoot' : null });
     }
@@ -1280,7 +1305,7 @@ const PLANS = {
     }
   },
   cercle(B, T, ai, mine, ec, mc, gap) {
-    if (ai.phase === 0 && (gap < 110 || ai.t > 50)) { ai.phase = 1; say(B, 'Le cercle s’ouvre : les navires ennemis jaillissent proue en avant !', 1, 1); }
+    if (ai.phase === 0 && (gap < 130 || ai.t > 32)) { ai.phase = 1; say(B, 'Le cercle s’ouvre : les navires ennemis jaillissent proue en avant !', 1, 1); }
     for (const s of mine) ORD(s, ai.phase === 0 ? { k: 'hold', face: Math.atan2(s.y - mc.y, s.x - mc.x) } : { k: 'engage', mode: s.d.ram ? 'ram' : null });
   },
   eperon_frontal(B, T, ai, mine) { for (const s of mine) ORD(s, { k: 'engage', mode: s.d.ram ? 'ram' : null, headOn: 1 }); },
@@ -1307,7 +1332,7 @@ const PLANS = {
     for (const s of mine) if (!s.d.flags.includes('straw')) ORD(s, ai.phase === 0 ? { k: 'hold' } : { k: 'engage', mode: ranged(s.d) ? 'shoot' : null });
   },
   attente(B, T, ai, mine, ec, mc, gap) {
-    if (ai.phase === 0 && (gap < 200 || ai.t > 70)) { ai.phase = 1; say(B, 'Rameurs reposés, l’ennemi contre-attaque vos équipages fatigués !', 1, 1); }
+    if (ai.phase === 0 && (gap < 200 || ai.t > 38)) { ai.phase = 1; say(B, 'Rameurs reposés, l’ennemi contre-attaque vos équipages fatigués !', 1, 1); }
     for (const s of mine) ORD(s, ai.phase === 0 ? { k: 'hold' } : { k: 'engage' });
   },
   feinte(B, T, ai, mine, ec, mc) {
@@ -1322,7 +1347,7 @@ const PLANS = {
   },
   tenaille(B, T, ai, mine, ec, mc, gap) {
     // Baekgang : le centre tient, puis les deux ailes se referment derrière l'ennemi.
-    if (ai.phase === 0 && (gap < 170 || ai.t > 45)) ai.phase = 1;
+    if (ai.phase === 0 && (gap < 190 || ai.t > 32)) ai.phase = 1;
     if (ai.phase === 1 && !ai.said) { ai.said = 1; say(B, '關門 · Les ailes ennemies se referment derrière vous : la porte est fermée !', 1, 1); }
     const dir = T.i === 1 ? -1 : 1;
     for (const s of mine) {
@@ -1417,7 +1442,151 @@ function bigEnemy(B, team) { let b = null; for (const o of B.ships) if (active(o
 // =================================================================================================================
 // INTELLIGENCE : niveau du navire (cible, manœuvre)
 // =================================================================================================================
-function shipThink(B, s) { shipThink0(B, s); safety(B, s); }
+function shipThink(B, s) {
+  s._far = !s.links.length && B.vis > 500 && !closestEnemy(B, s, 300);
+  if (!reflex(B, s)) shipThink0(B, s);
+  if (!(B.params.oldAI && B.params.oldAI[s.team])) dodgeHulls(B, s); safety(B, s);
+}
+const isMelee = t => !TROOPS[t.t].r || TROOPS[t.t].r.rg < 60;
+// Force au corps à corps des hommes d'un camp sur un pont.
+function meleePow(s, team) { let p = 0; for (const t of s.troops) if (t.team === team) p += (TROOPS[t.t].atk + TROOPS[t.t].def * 0.5) * (isMelee(t) ? 1 : 0.55) * Math.sqrt(t.hp / 12); return p; }
+const sideF = s => (s.auraT > 0 ? 1.12 : 1);
+// Rapport de force si s aborde e (en comptant ceux, des deux camps, déjà accrochés à la cible).
+function boardOdds(B, s, e) {
+  let a = meleePow(s, s.team) * sideF(s), d = meleePow(e, e.team) * sideF(e) + e.crew * 0.9;
+  for (const l of e.links) { const o = byId(B, l.id); if (!o || o === s || o.state !== 'ok' || o.derelict) continue;
+    if (o.team === s.team) a += meleePow(o, s.team) * 0.8; else if (l.kind === 'lash') d += meleePow(o, o.team) * 0.5; }
+  a += meleePow(e, s.team);
+  return a / (a + d + 0.01);
+}
+function shootPow(s) {
+  let p = 0; for (const t of s.troops) if (t.team === s.team && TROOPS[t.t].r && TROOPS[t.t].r.rg >= 60) p += TROOPS[t.t].r.dmg * TROOPS[t.t].r.acc / TROOPS[t.t].r.cd * (TROOPS[t.t].r.pierce ? 1.25 : 1);
+  return p;   // points de vie par seconde
+}
+function hullPow(s) { let p = s.d.guns * WEAPONS.canon.dmg * 0.35 / WEAPONS.canon.cd * 1.6; for (const w of s.d.weapons) if (WEAPONS[w].rg > 100) p += (WEAPONS[w].dmg + (WEAPONS[w].fire || 0) * 1.6) * WEAPONS[w].acc / WEAPONS[w].cd; return p; }
+function peopleHp(s) { let p = s.crew * 6; for (const t of s.troops) if (t.team === s.team) p += t.hp + TROOPS[t.t].arm * 4; return p + 1; }
+function ramGain(s, e, sinA) { const v = Math.max(4, (s._vmax || 6) * 1.15); return Math.min(1.1, (s.d.ram * Math.sqrt(s.d.mass) * v * v * 1.1 * (0.35 + 0.65 * sinA) + 10) / Math.max(20, e.hull)); }
+
+// Un capitaine compare, pour une cible donnée, ce qu'il gagnerait à l'aborder, l'éperonner ou la cribler de loin.
+function weigh(B, s, e, only) {
+  const dd = Math.hypot(e.x - s.x, e.y - s.y), vs = Math.max(2, s._vmax || s.d.oar || s.d.sail || 4), ve = e._vmax || 4;
+  const busy = e.links.length > 0 || e.aground > 0 || e.embed > 0 || e.oarDmg > 0 || e.lashed;
+  const val = e.value * (0.55 + 0.45 * e.hull / e.hullMax) + (e.isFlag ? 35 : 0), me = s.value * (0.5 + 0.5 * s.hull / s.hullMax);
+  const claws = e.d.weapons.includes('paigan') || e.d.weapons.includes('feugrec') ? me * 0.6 : 0;   // mieux vaut ne pas serrer de près un navire à bras écraseurs
+  let mode = null, best = -1e9;
+  const put = (m, u) => { if (u > best) { best = u; mode = m; } };
+  if (s.d.grapple && (!only || only === 'board') && s.troops.some(isMelee)) {
+    const o = boardOdds(B, s, e), catchable = busy ? 1 : vs > ve * 0.95 ? 0.9 : 0.6;
+    put('board', (val * 0.85 * o * o * catchable - me * (1 - o) * 1.1 - claws) * (e.fire > 25 ? 0.2 : 1));
+  }
+  if (s.d.ram >= 1 && (!only || only === 'ram')) {
+    const sinA = Math.abs(Math.sin(angDiff(s.a, e.a))), g = ramGain(s, e, busy ? 0.95 : Math.max(0.7, sinA));
+    const nimble = clamp(1.05 - (e.d.turn - s.d.turn * 0.6) / 110, 0.35, 0.95), back = e.d.grapple ? 1 - boardOdds(B, s, e) : 0;
+    put('ram', val * g * (busy ? 1 : nimble) - me * (0.08 + (g > 0.9 ? 0.05 : 0.3) * back) - claws * 0.7);
+  }
+  const near2 = s.d.weapons.includes('paigan') || s.d.weapons.includes('feugrec') || s.d.weapons.includes('potfeu');
+  if (near2 && (!only || only === 'close')) put('close', val * (s.d.weapons.includes('potfeu') ? 0.7 : 1.1) - me * 0.1);
+  const sp = shootPow(s), hp = hullPow(s);
+  if ((sp > 0 || hp > 0) && (!only || only === 'shoot' || only === 'broadside')) {
+    const kill = Math.min(0.75, sp * (1 - (e.d.cover || 0) * 0.7) * 22 / peopleHp(e) + hp * 30 / Math.max(30, e.hull));
+    const back = Math.min(0.6, shootPow(e) * (1 - (s.d.cover || 0) * 0.7) * 22 / peopleHp(s) + hullPow(e) * 30 / Math.max(30, s.hull));
+    const kite = 1.6 * (vs > ve * 1.08 && e.d.grapple ? 1.2 : 1);
+    put(s.d.guns >= 4 ? 'broadside' : 'shoot', val * kill * kite - me * back * 0.35);
+  }
+  return { u: best / (me + val * 0.5), mode };   // gain rapporté à ce qu'on engage : environ de -1 à 1,5
+}
+// Conseil de guerre (une fois par seconde et par camp) : on répartit les cibles pour concentrer les forces là où l'on gagne,
+// au lieu d'un duel par navire. Chaque capitaine garde sa cible si elle reste presque aussi bonne (pas d'hésitation).
+function assignFleet(B, team) {
+  if (B.params.oldAI && B.params.oldAI[team]) return;
+  const mine = [], foes = [];
+  for (const s of B.ships) if (active(s)) { if (s.team === team) { if (!s.lashed && !s.d.flags.includes('fireship')) mine.push(s); } else if (!(s.disguised && team === 0)) foes.push(s); }
+  if (!foes.length) return;
+  const cand = [];
+  for (const s of mine) {
+    const only = s.ord && team === 1 ? s.ord.mode : { abordage: 'board', eperon: 'ram', tir: s.d.guns >= 4 ? 'broadside' : 'shoot' }[s.stance];
+    for (const e of foes) {
+      const dd = Math.hypot(e.x - s.x, e.y - s.y);
+      if (dd > B.vis + 80 && e.fire < 20 && B.vis < 500) continue;
+      let w = weigh(B, s, e, only || null); if (!w.mode) w = weigh(B, s, e, null); if (!w.mode) continue;
+      let u = w.u * 110 - dd + (1 - e.hull / e.hullMax) * 60;
+      if (s.asg && s.asg.id === e.id) u += 30;
+      if (depthAt(B.map, e.x, e.y) < needDepth(s.d)) u -= 60;
+      if (e.d.flags.includes('straw')) u -= 25;
+      cand.push({ s, e, u, g: w.u, mode: w.mode, dd });
+    }
+  }
+  cand.sort((a, b) => b.u - a.u || a.s.id - b.s.id);
+  const load = new Map(), done = new Set();
+  // 1er tour : la meilleure affaire d'abord ; une cible reçoit assez de navires pour être submergée, pas davantage.
+  for (const pass of [1.6, 2.6, 99]) for (const c of cand) {
+    if (done.has(c.s.id)) continue;
+    const l = load.get(c.e.id) || 0, need = Math.max(20, c.e.value) * pass;
+    if (l >= need) continue;
+    load.set(c.e.id, l + c.s.value * (c.mode === 'shoot' || c.mode === 'broadside' ? 0.7 : 1)); done.add(c.s.id);
+    c.s.asg = { id: c.e.id, mode: c.mode, g: c.g };
+  }
+}
+
+// Réflexes de survie : ils passent avant les ordres (rendent vrai si le navire est occupé à se sauver).
+function reflex(B, s) {
+  if (B.params.oldAI && B.params.oldAI[s.team]) return false;
+  if (s.lashed || s.derelict || s.aground > 0 || s.embed > 0 || s.escort) return false;
+  const oar = s.d.oar > 0;
+  // Abordage perdu d'avance : on tranche les grappins à la hache et on s'éloigne.
+  const grips = s.links.filter(l => l.kind === 'grip');
+  if (grips.length) {
+    const foes = grips.map(l => byId(B, l.id)).filter(o => o && o.team !== s.team && !o.derelict);
+    if (!foes.length) return false;
+    const inv = meleePow(s, 1 - s.team), my = meleePow(s, s.team) + s.crew * 0.9;
+    let th = inv; for (const o of foes) th += meleePow(o, o.team);
+    if (!inv && my < th * 0.4 && s.stance !== 'abordage' && s.d.oar && (s._cutT = (s._cutT || 0) + 0.25) > 3) {
+      s._cutT = 0;
+      if (B.R() < 0.55) { for (const o of foes) unlink(s, o); s.backT = 0; s._fleeT = B.t + 7; B.fx.push({ k: 'splinters', x: s.x, y: s.y, t0: B.t, t1: B.t + 0.8, r: s.d.beam }); say(B, `🪓 ${nameOf(s)} tranche les grappins et s’échappe !`, s.team); }
+    }
+    return false;
+  }
+  if (s.d.flags.includes('fireship')) return false;
+  // Brûlot en feu, ou navire en flammes trop proche : on s'écarte, en travers de sa route.
+  for (const o of near(B, s.x, s.y, 130 + s.d.len / 2)) {
+    if (o === s || o.state !== 'ok') continue;
+    const danger = o.team !== s.team && o.d.flags.includes('fireship') && !o.disguised ? 1 : o.fire > 45 ? 0.6 : 0;
+    if (!danger) continue;
+    const dd = Math.hypot(o.x - s.x, o.y - s.y); if (dd > (danger === 1 ? 130 : 45) + (s.d.len + o.d.len) / 2) continue;
+    const away = Math.atan2(s.y - o.y, s.x - o.x);
+    s.wantBoard = 0; s.goal = { a: avoid(B, s, away + clamp(angDiff(away, s.a), -0.7, 0.7)), thr: 1, sprint: oar }; return true;
+  }
+  if (s._fleeT > B.t) { const e = closestEnemy(B, s, 200); if (e) { s.wantBoard = 0; steerHeading(B, s, Math.atan2(s.y - e.y, s.x - e.x), 1); s.goal.sprint = true; return true; } }
+  // Un éperon nous arrive dans le flanc : on lui présente la proue, ou on file hors de sa route.
+  if (s.d.turn > 14) for (const o of near(B, s.x, s.y, 120)) {
+    if (o.team === s.team || !active(o) || !(o.d.ram >= 1) || o.v < 4 || o.ramCd > 0) continue;
+    const dx = s.x - o.x, dy = s.y - o.y, dd = Math.hypot(dx, dy) || 1, aim = Math.abs(angDiff(o.a, Math.atan2(dy, dx)));
+    if (aim > 0.45) continue;
+    const tHit = (dd - s.d.len * 0.3) / Math.max(3, o.v); if (tHit > 6 || tHit < 0.6) continue;
+    const back = Math.atan2(-dy, -dx), turnTo = Math.abs(angDiff(s.a, back)), tr = turnRate(B, s);
+    s.wantBoard = s.wantBoard && turnTo < 0.5 ? s.wantBoard : 0;
+    if (turnTo / tr < tHit * 0.9) s.goal = { a: back, thr: s.d.ram ? 1 : 0.5, sprint: !!s.d.ram && turnTo < 0.4 };
+    else { const side = angDiff(o.a, s.a) >= 0 ? 1 : -1; s.goal = { a: avoid(B, s, o.a + side * 1.35), thr: 1, sprint: oar }; }   // on accélère pour qu'il passe derrière la poupe
+    return true;
+  }
+  return false;
+}
+// On contourne les épaves, les alliés et les navires en flammes (tout ce qui n'est pas la cible).
+function dodgeHulls(B, s) {
+  const g = s.goal; if (!g || g.thr <= 0.05 || s.lashed || s.links.length) return;
+  const tgtId = s.wantBoard || s.tgt, look = s.d.len * 0.7 + Math.abs(s.v) * 4 + 12;
+  let push = 0, worst = 1e9;
+  for (const o of near(B, s.x + Math.cos(g.a) * look * 0.5, s.y + Math.sin(g.a) * look * 0.5, look * 0.5 + 45)) {
+    if (o === s || o.state !== 'ok' && o.state !== 'sinking') continue;
+    if (o.id === tgtId && active(o)) continue;
+    if (o.team !== s.team && active(o) && s.d.ram >= 1) continue;
+    const dx = o.x + Math.cos(o.a) * o.v * 1.5 - s.x, dy = o.y + Math.sin(o.a) * o.v * 1.5 - s.y, f = dx * Math.cos(g.a) + dy * Math.sin(g.a), l = -dx * Math.sin(g.a) + dy * Math.cos(g.a);
+    const cr = Math.abs(Math.sin(angDiff(g.a, o.a))), w = s.d.beam * 0.6 + o.d.beam * 0.5 * (1 - cr) + o.d.len * 0.5 * cr + 5;
+    if (f < -4 || f > look + w || Math.abs(l) > w) continue;
+    if (f < worst) { worst = f; push = (l > 0 ? -1 : 1) * clamp((w - Math.abs(l) + 4) / Math.max(12, f), 0.12, 1.1); }
+  }
+  if (push) { g.a += push; if (worst < s.d.len * 0.6) g.thr = Math.min(g.thr, 0.55); if (worst < 60) g.sprint = false; }
+}
 // ---------- Pilote de sécurité : ne jamais se jeter sur une rive ou un haut-fond ----------
 // Carte des distances (en m) jusqu'à l'eau trop basse pour ce tirant d'eau (ou le bord de la carte), calculée une fois.
 function clearMap(map, need) {
@@ -1549,6 +1718,7 @@ function playerOrder(B, s) {
 // Choix d'une cible : distance, faiblesse, adéquation au navire, cibles déjà prises par les alliés.
 function pickTarget(B, s, ord) {
   if (ord.focus) { const f = byId(B, ord.focus); if (f && active(f) && f.team !== s.team) return f; }
+  if (s.asg && !s.links.length && !(B.params.oldAI && B.params.oldAI[s.team])) { const a = byId(B, s.asg.id); if (a && active(a) && a.team !== s.team) { s.tgt = a.id; return a; } }
   const grip = s.links.find(l => l.kind === 'grip'); if (grip) { const o = byId(B, grip.id); if (o && o.state === 'ok' && (o.team !== s.team || o.troops.some(t => t.team !== o.team))) return o; }
   const cur = s.tgt ? byId(B, s.tgt) : null;
   if (cur && active(cur) && cur.team !== s.team && B.R() < 0.85 && Math.hypot(cur.x - s.x, cur.y - s.y) < 500) return cur;
@@ -1592,6 +1762,7 @@ function autoMode(s) {
 }
 // Manœuvre d'engagement selon le mode.
 function engage(B, s, e, mode, ord = {}) {
+  if (s.asg && s.asg.id === e.id && (!mode || s.stance === 'auto' && s.team === 1 && s.asg.g > 0)) mode = s.asg.mode;
   mode = mode || autoMode(s);
   if (mode === 'board' && !s.d.grapple) mode = ranged(s.d) ? 'shoot' : 'ram';
   if (mode === 'board' && !s.troops.some(t => t.team === s.team && (!TROOPS[t.t].r || TROOPS[t.t].r.rg < 60)) && !e.derelict) mode = ranged(s.d) || s.d.guns ? 'shoot' : 'close';
@@ -1614,6 +1785,20 @@ function engage(B, s, e, mode, ord = {}) {
       // venir par le flanc : viser un point latéral loin de la cible, puis foncer
       if (s.embed > 0) return;
       let tx = lx, ty = ly;
+      if (!(B.params.oldAI && B.params.oldAI[s.team])) {
+        // Interception : où sera la cible quand on l'atteindra ? Si l'angle est mauvais, on prend d'abord du champ sur son flanc.
+        const vv = Math.max(4, (s._vmax || 6) * 1.2), tt = Math.min(8, Math.max(0, dd - s.d.len * 0.5) / vv);
+        tx = e.x + Math.cos(e.a) * e.v * tt; ty = e.y + Math.sin(e.a) * e.v * tt;
+        const h = Math.atan2(ty - s.y, tx - s.x), sn = Math.abs(Math.sin(angDiff(h, e.a))), stuck = e.links.length || e.aground > 0 || Math.abs(e.v) < 1.5;
+        const good = sn > 0.55 || ord.headOn || dd < s.d.len * 1.1 && sn > 0.3;
+        if (!good && dd > 35) {
+          const sd = Math.sin(angDiff(e.a, b + Math.PI)) >= 0 ? 1 : -1, off = Math.min(110, 45 + e.d.len);
+          const px = e.x + Math.cos(e.a) * e.v * tt * 0.6 + Math.cos(e.a + sd * Math.PI / 2) * off, py = e.y + Math.sin(e.a) * e.v * tt * 0.6 + Math.sin(e.a + sd * Math.PI / 2) * off;
+          if (Math.hypot(px - s.x, py - s.y) > 28) { steerTo(B, s, clamp(px, 25, B.map.w - 25), clamp(py, 25, B.map.h - 25), 1); return; }
+        }
+        steerTo(B, s, tx, ty, 1, dd < 150 && Math.abs(angDiff(s.a, h)) < 0.4 || stuck && dd < 110);
+        return;
+      }
       const side = Math.sin(angDiff(e.a, b + Math.PI)) >= 0 ? 1 : -1;   // de quel côté de la cible sommes-nous ?
       if (ord.headOn) { tx = lx; ty = ly; }
       else if (dd > 140) { tx = e.x + Math.cos(e.a + side * Math.PI / 2) * 90; ty = e.y + Math.sin(e.a + side * Math.PI / 2) * 90; }
@@ -1638,7 +1823,11 @@ function engage(B, s, e, mode, ord = {}) {
       const keep = rg * 0.75;
       if (dd > rg * 0.95) steerTo(B, s, lx, ly, ord.slow ? 0.55 : 0.85);
       else if (dd < keep * 0.6 || (ord.keep && dd < keep)) steerHeading(B, s, b + Math.PI + (s.id % 2 ? 0.6 : -0.6), 0.8);   // trop près : on s'écarte
-      else steerHeading(B, s, b + (s.id % 2 ? 1 : -1) * Math.PI / 2, 0.35);   // tourner autour à portée
+      else { // on tourne autour, du côté où l'on va déjà, sans se laisser enfermer contre un bord
+        const sd = angDiff(b, s.a) >= 0 ? 1 : -1, a = b + sd * (dd < keep ? 1.9 : 1.45), px = s.x + Math.cos(a) * 70, py = s.y + Math.sin(a) * 70;
+        const wall = px < 30 || py < 30 || px > B.map.w - 30 || py > B.map.h - 30;
+        steerHeading(B, s, wall ? b - sd * 1.45 : a, 0.55);
+      }
     }
   }
 }
@@ -1736,7 +1925,7 @@ export function setupLevel(B, li, diff) {
   }
   return res;
 }
-// Bataille d'une campagne par époque (navcamp.js / qin.js). L : niveau construit, cd : difficulté (CAMP_DIFF),
+// Bataille d'une campagne par époque (navcamp.js). L : niveau construit, cd : difficulté (CAMP_DIFF),
 // eff : effets de l'arbre { up, sub }.
 export function campBattle(L, cd, eff = {}, seedBump = 0) {
   return { era: L.era, sea: L.sea, map: L.map, wind: L.wind, current: L.current, weather: L.weather, goal: L.goal, time: L.time, count: L.count,

@@ -1,6 +1,8 @@
 CRÉDITS ET LICENCES (à conserver avec le jeu)
 
 Moteur 3D : Three.js, licence MIT (vendor/LICENSE).
+Comptes et mode en ligne : Firebase JavaScript SDK, (c) Google LLC, licence Apache 2.0 (compte/firebase, adresses d'import modifiées).
+  https://www.apache.org/licenses/LICENSE-2.0
 Voiture : d'après « Car Concept » de Unity Fan, Eric Chadwick et Khronos, licence CC BY 4.0
   https://creativecommons.org/licenses/by/4.0/ . Modèle modifié, logos retirés.
 Tracés : TUMFTM racetrack-database, licence LGPL-3.0. https://github.com/TUMFTM/racetrack-database
