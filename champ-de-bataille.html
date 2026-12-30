@@ -16,6 +16,28 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f1e6cf;
 <body>
 <div id="jeu"></div>
 <div id="attente"><p id="texte">Chargement de Champ de bataille…</p><a href="./">Revenir au choix du jeu</a></div>
-<script type="module" src="js/bataille-site.js"></script>
+<script>
+// Les navigateurs gardent les fichiers en mémoire : après une mise à jour, l'ancien jeu pouvait rester affiché.
+// On demande au site la date de sa dernière publication et on l'ajoute à l'adresse de chaque fichier (?v=…) :
+// une nouvelle publication est donc toujours chargée en entier. Un nouveau fichier du jeu doit être ajouté à cette liste.
+(async () => {
+  const FICHIERS = {
+    'js/': 'bataille-site',
+    'js/games/bataille/': 'campaign campui cine3d g3d game geo index land3d nav3d navcamp navdata navgame navsim net props3d rules sim three ui',
+    'compte/': 'compte config panneau salon',
+    'compte/firebase/': 'firebase-app firebase-auth firebase-database',
+  };
+  let date = document.lastModified;
+  try {
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    date = r.headers.get('last-modified') || date;
+  } catch {}
+  const v = Date.parse(date) || 0, imports = {};
+  for (const [d, noms] of Object.entries(FICHIERS)) for (const n of noms.split(' ')) imports[`./${d}${n}.js`] = `./${d}${n}.js?v=${v}`;
+  const ajoute = (type, texte) => { const s = document.createElement('script'); s.type = type; s.textContent = texte; document.body.append(s); };
+  ajoute('importmap', JSON.stringify({ imports }));
+  ajoute('module', "import './js/bataille-site.js';");
+})();
+</script>
 </body>
 </html>
