@@ -5,6 +5,7 @@ Comptes et mode en ligne : Firebase JavaScript SDK, (c) Google LLC, licence Apac
   https://www.apache.org/licenses/LICENSE-2.0
 Voiture : d'après « Car Concept » de Unity Fan, Eric Chadwick et Khronos, licence CC BY 4.0
   https://creativecommons.org/licenses/by/4.0/ . Modèle modifié, logos retirés.
+Hypercar : carrosserie et habitacle créés pour ce jeu ; roues reprises du modèle ci-dessus.
 Tracés : TUMFTM racetrack-database, licence LGPL-3.0. https://github.com/TUMFTM/racetrack-database
 Routes, bâtiments et tribunes : (c) contributeurs OpenStreetMap, en partie via Overture Maps, licence ODbL.
   https://www.openstreetmap.org/copyright

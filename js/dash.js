@@ -2,6 +2,7 @@
 // une fois, les caracteres sont ranges une fois dans une planche, puis seuls de petits rectangles changent de place et de couleur.
 import * as T from '../vendor/three.module.js';
 import { canvas, tex } from './textures.js';
+import { CAR } from './physics.js';
 const W = 768, H = 384, N = 420, cl = (x, a, b) => Math.min(b, Math.max(a, x)), FONT = (s, w) => `${w} ${s}px "Saira Condensed","Arial Narrow",Arial`;
 const SETS = [[176, 700, '0123456789R'], [88, 700, '0123456789:.,-+−%/ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÀ '], [40, 600, '0123456789:.,-+−%/ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÀ ']];
 const fmt = t => t > 0 ? `${t / 60 | 0}:${(t % 60).toFixed(3).padStart(6, '0')}` : '-:--.---';
@@ -13,7 +14,7 @@ function atlas() {
 function base() {
   const c = canvas(W, H), x = c.getContext('2d'), tx = (t, a, b, s, col, al = 'left') => { x.font = FONT(s, 600); x.fillStyle = col; x.textAlign = al; x.fillText(t, a, b); }, box = (a, b, w, h, r, col) => { x.fillStyle = col; x.beginPath(); x.roundRect ? x.roundRect(a, b, w, h, r) : x.rect(a, b, w, h); x.fill(); };
   x.fillStyle = '#04060a'; x.fillRect(0, 0, W, H); for (let k = 0; k < 60; k++) { x.fillStyle = '#1a2028'; x.fillRect(16 + k * 12.3, 14, 9.5, 34 - 10 * (1 - k / 60)); } for (let k = 1; k <= 8; k++) tx(k, 16 + k / 8.5 * 738, 68, 18, k > 6 ? '#ff6a55' : '#8f9aa5', 'center');
-  box(298, 82, 172, 210, 13, '#38424d'); box(300, 84, 168, 206, 12, '#0d1218'); tx('km/h', 284, 214, 28, '#8f9aa5', 'right'); box(24, 96, 16, 112, 2, '#1a2028'); box(48, 96, 16, 112, 2, '#1a2028'); ['TOUR', 'DERN.', 'MEIL.', 'ÉCART'].forEach((t, k) => tx(t, 486, 118 + k * 52, 24, '#8f9aa5')); for (const [a, w] of [[16, 118], [142, 150], [484, 130], [622, 130]]) box(a, 304, w, 68, 8, '#10161d'); tx('CARBURANT', 549, 325, 18, '#8f9aa5', 'center'); tx('AIDE', 687, 325, 18, '#8f9aa5', 'center'); box(374, 308, 20, 60, 3, '#26303a'); return c;
+  box(298, 82, 172, 210, 13, '#38424d'); box(300, 84, 168, 206, 12, '#0d1218'); tx('km/h', 284, 214, 28, '#8f9aa5', 'right'); box(24, 96, 16, 112, 2, '#1a2028'); box(48, 96, 16, 112, 2, '#1a2028'); ['TOUR', 'DERN.', 'MEIL.', 'ÉCART'].forEach((t, k) => tx(t, 486, 118 + k * 52, 24, '#8f9aa5')); for (const [a, w] of [[16, 118], [142, 150], [484, 130], [622, 130]]) box(a, 304, w, 68, 8, '#10161d'); tx(CAR.cls === 'hyper' ? 'ÉNERGIE' : 'CARBURANT', 549, 325, 18, '#8f9aa5', 'center'); tx('AIDE', 687, 325, 18, '#8f9aa5', 'center'); box(374, 308, 20, 60, 3, '#26303a'); return c;
 }
 export class Dash {
   constructor(w, h) {
@@ -26,7 +27,7 @@ export class Dash {
   rect(x, y, w, h, c) { this.quad(x, y, x + w, y + h, .988, .012, .988, .012, this.col(c)); }
   text(t, x, y, s, c, al = 0) { t = String(t); const G = this.G[s > 150 ? 0 : s > 28 ? 1 : 2]; let w = 0; for (const ch of t) w += G[ch]?.[4] || 0; x -= w * s * al; c = this.col(c); for (const ch of t) { const g = G[ch]; if (!g) continue; if (ch !== ' ') this.quad(x - 2 / 88 * s, y - .94 * s, x + (g[5] - 2 / 88) * s, y + (g[6] - .94) * s, g[0], g[1], g[2], g[3], c); x += g[4] * s; } }
   draw(c, i, now) {
-    if (now - this.last < 45) return; this.last = now; this.n = 0; const r = cl(c.rpm / 8500, 0, 1), hot = c.rpm > 7750;
+    if (now - this.last < 45) return; this.last = now; this.n = 0; const r = cl(c.rpm / (CAR.rpmMax + 200), 0, 1), hot = c.rpm > CAR.rpmMax * .934;
     for (let k = 0; k < 60; k++) { const u = k / 60; if (u < r) this.rect(16 + k * 12.3, 14, 9.5, 34 - 10 * (1 - u), u > .90 ? '#ff2a1c' : u > .78 ? '#ffb400' : '#e9edf0'); }
     if (hot) this.rect(302, 86, 164, 202, '#d3170f'); this.text(c.gear < 0 ? 'R' : c.gear, 384, 262, 210, '#ffffff', .5); this.text(Math.abs(c.vx * 3.6) | 0, 284, 184, 128, '#ffffff', 1); for (const [a, v, l] of [[24, c.thr, '#22c55e'], [48, c.brk, '#ef2b1f']]) { const h = 112 * cl(v || 0, 0, 1); if (h > .5) this.rect(a, 208 - h, 16, h, l); }
     const g = i.gap; this.text(fmt(c.lap < 0 ? 0 : c.lapT), 754, 122, 52, c.valid === false ? '#ff6a55' : '#ffd23c', 1); this.text(fmt(c.last), 754, 174, 44, '#ffffff', 1); this.text(fmt(c.best), 754, 226, 44, '#c58bff', 1); this.text(g === null ? '--.--' : (g > 0 ? '+' : '−') + Math.abs(g).toFixed(2), 754, 278, 48, g === null ? '#5b6570' : g > 0 ? '#ff6a55' : '#35d873', 1);

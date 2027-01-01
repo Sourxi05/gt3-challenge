@@ -1,5 +1,6 @@
 // Fumee, poussiere, traces de pneus et trajectoire ideale.
 import * as T from '../vendor/three.module.js';
+import { CAR } from './physics.js';
 export class FX {
   constructor(world, tx, trk) {
     this.w = world; this.trk = trk; const N = this.N = 460; this.p = Array.from({ length: N }, () => ({ t: 1, l: 1, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, s: 1, c: 0 })); this.k = 0;
@@ -25,7 +26,7 @@ export class FX {
       const far = Math.max(Math.abs(c.x - me.x), Math.abs(c.z - me.z)); if (far > 170) continue; const v = Math.hypot(c.vx, c.vy), cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), road = c.surf <= 2, sl = c.slip - 1, spin = c.slipR - 1, al = Math.abs(Math.atan2(c.vy, Math.abs(c.vx) + .1));
       // gros freinage : quatre traces ; glisse ou tete-a-queue : traces larges et fumee epaisse ; patinage : roues arriere
       const bk = road && v > 9 && c.brk > .6 ? Math.min(1, Math.max(0, -c.ax - 8) / 9) * (c.abs ? 1 : .6) : 0, dr = road && v > 5 ? Math.min(1, Math.max(0, Math.max(sl, spin) - .12) * .9) : 0, wh = road && c.tcs && v < 20 && c.thr > .8 ? .45 : 0, near = far < 70, out = al > .35 ? .28 : .13;
-      for (let k = 0; k < 4; k++) { const front = k > 1, id = c.id * 4 + k, b = k % 2 ? .82 : -.82, lx = front ? 1.38 : -1.27, wx = c.rx + cy * lx - sy * b, wz = c.rz + sy * lx + cy * b, a = Math.min(.72, Math.max(bk * (front ? .46 : .32), dr * .68, front ? 0 : wh)); if (a > .05 && (near || !front)) this.skid(id, wx, c.visY + .015, wz, al > .35 ? Math.atan2(sy * c.vx + cy * c.vy, cy * c.vx - sy * c.vy) : c.yaw, out, a, near ? .45 + v * .012 : 1.6); else this.prev.delete(id);
+      for (let k = 0; k < 4; k++) { const front = k > 1, id = c.id * 4 + k, b = k % 2 ? .82 : -.82, lx = front ? CAR.a : -CAR.b, wx = c.rx + cy * lx - sy * b, wz = c.rz + sy * lx + cy * b, a = Math.min(.72, Math.max(bk * (front ? .46 : .32), dr * .68, front ? 0 : wh)); if (a > .05 && (near || !front)) this.skid(id, wx, c.visY + .015, wz, al > .35 ? Math.atan2(sy * c.vx + cy * c.vy, cy * c.vx - sy * c.vy) : c.yaw, out, a, near ? .45 + v * .012 : 1.6); else this.prev.delete(id);
         const sf = k % 2 ? c.sr : c.sl; if (front && !(dr > .5 && k === 2)) { if (bk > .75 && c.abs && v > 25 && Math.random() < dt * 9) this.puff(wx, c.visY + .15, wz, cy * v * .35, sy * v * .35, .45, .7, 0, .16); continue; }
         if (road && v > 5 && dr > .18 && Math.random() < dt * (14 + 62 * dr) * (near ? 1 : .4)) this.puff(wx + (Math.random() - .5) * .5, c.visY + .25, wz + (Math.random() - .5) * .5, (cy * c.vx - sy * c.vy) * .22 + (Math.random() - .5) * 1.6, (sy * c.vx + cy * c.vy) * .22 + (Math.random() - .5) * 1.6, .8 + dr * .7, 1.2 + dr * 1.3, 0, .24 + dr * .34);
         if (wh && Math.random() < dt * 14) this.puff(wx, c.visY + .2, wz, cy * v * .2, sy * v * .2, .6, .9, 0, .22);

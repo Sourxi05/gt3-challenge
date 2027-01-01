@@ -6,7 +6,7 @@
 
 import { CONFIG, CONFIG_ESSAI, DOMAINE, ESSAI } from './config.js';
 
-const SUIVIES = /^(gt3\.(records|fantome\.[a-z]+|campagne|atelier|palmares)|bataille\.[\w-]+)$/;
+const SUIVIES = /^((?:gt3|hyper)\.(records|fantome\.[a-z]+|campagne|atelier|palmares)|bataille\.[\w-]+)$/;
 const LS = {
   lire(k) { try { return localStorage.getItem(k); } catch { return null; } },
   json(k, d = null) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -22,13 +22,13 @@ export const pseudoValide = n => /^[\p{L}\d_-]{3,16}$/u.test(n) && /^[a-z0-9_-]{
 function fusion(k, a, b) {
   if (a == null) return b; if (b == null) return a;
   try {
-    if (k === 'gt3.records') { const x = JSON.parse(a), y = JSON.parse(b), o = { ...x }; for (const i in y) if (Number.isFinite(y[i]) && !(o[i] <= y[i])) o[i] = y[i]; return JSON.stringify(o); }
-    if (k.startsWith('gt3.fantome.')) return JSON.parse(b).t < JSON.parse(a).t ? b : a;
-    if (k === 'gt3.palmares') { const v = new Map(); for (const e of [...JSON.parse(a), ...JSON.parse(b)]) v.set(e.t, e); return JSON.stringify([...v.values()].sort((p, q) => p.t - q.t).slice(-60)); }
+    if (/^(gt3|hyper)\.records$/.test(k)) { const x = JSON.parse(a), y = JSON.parse(b), o = { ...x }; for (const i in y) if (Number.isFinite(y[i]) && !(o[i] <= y[i])) o[i] = y[i]; return JSON.stringify(o); }
+    if (/^(gt3|hyper)\.fantome\./.test(k)) return JSON.parse(b).t < JSON.parse(a).t ? b : a;
+    if (/^(gt3|hyper)\.palmares$/.test(k)) { const v = new Map(); for (const e of [...JSON.parse(a), ...JSON.parse(b)]) v.set(e.t, e); return JSON.stringify([...v.values()].sort((p, q) => p.t - q.t).slice(-60)); }
   } catch {}
   return a;   // sinon la première (celle de l'appareil, si elle n'était pas encore envoyée)
 }
-const FUSION = /^gt3\.(records|palmares|fantome\.)/;
+const FUSION = /^(?:gt3|hyper)\.(records|palmares|fantome\.)/;
 
 const MESSAGES = {
   'auth/email-already-in-use': 'Ce pseudo est déjà pris.',

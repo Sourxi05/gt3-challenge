@@ -82,12 +82,17 @@ export class Panneau {
 ${c ? '<p class="n">Notez bien votre mot de passe : sans adresse e-mail, il ne peut pas être récupéré. Choisissez-en un que vous n’utilisez nulle part ailleurs. Les parties déjà jouées sur cet appareil seront ajoutées au compte.</p>' : ''}<div><button class="b" data-c="mode">${c ? 'J’ai déjà un compte' : 'Créer un compte'}</button></div>`;
   }
   vueProfil() {
-    const r = lis('gt3.records') || {}, P = lis('gt3.palmares') || [], c = lis('gt3.campagne'), pistes = Object.keys(PISTES).filter(k => r[k]), B = this.campagnes(), attente = compte.sales().length;
+    const B = this.campagnes(), attente = compte.sales().length;
     const li = (a, b, d) => `<li><div><b>${e(a)}</b>${b ? `<span>${e(b)}</span>` : ''}</div>${d || ''}</li>`;
     return `<div class="r"><h2 class="f">${e(compte.moi.nom)}</h2><button class="b p" data-c="sortir">Se déconnecter</button></div><p class="err" role="alert">${e(this.dit)}</p><p class="n">${!compte.enLigne ? 'Hors connexion : tout sera enregistré au retour d’Internet.' : attente ? 'Enregistrement en cours…' : 'Tout est enregistré dans votre compte.'}</p>
-<section><h3>Records sur GT3 Challenge</h3>${pistes.length ? `<ul>${pistes.map(k => li(PISTES[k], lis('gt3.fantome.' + k) ? 'Fantôme enregistré' : '', `<time>${tps(r[k])}</time>`)).join('')}</ul>` : '<p class="n">Aucun tour valide pour l’instant.</p>'}</section>
-<section><h3>Campagnes de GT3 Challenge</h3>${c?.on && c.round < c.ids.length || P.length ? `<ul>${c?.on && c.round < c.ids.length ? li('Campagne en cours', `Manche ${c.round + 1} sur ${c.ids.length}`) : ''}${P.slice().reverse().slice(0, 8).map(q => li(q.pos === 1 ? 'Terminée : champion' : `Terminée : ${q.pos}e place`, `${new Date(q.t).toLocaleDateString('fr-FR')}, difficulté ${q.niveau}, ${q.pts} points`)).join('')}</ul>` : '<p class="n">Aucune campagne commencée.</p>'}</section>
+${this.garage('gt3', 'GT3', li)}${this.garage('hyper', 'Hypercar', li)}
 <section><h3>Campagnes de Champ de bataille</h3>${B.length ? `<ul>${B.map(([n, a, b]) => li(n, a === b ? 'Terminée, vous pouvez rejouer chaque bataille' : `En cours : ${a} bataille${a > 1 ? 's' : ''} gagnée${a > 1 ? 's' : ''} sur ${b}`)).join('')}</ul>` : '<p class="n">Aucune campagne commencée.</p>'}</section>`;
+  }
+  // records et campagnes d'une des deux voitures
+  garage(v, nom, li) {
+    const r = lis(v + '.records') || {}, P = lis(v + '.palmares') || [], c = lis(v + '.campagne'), pistes = Object.keys(PISTES).filter(k => r[k]), cours = c?.on && c.round < c.ids.length;
+    return `<section><h3>Records en ${nom}</h3>${pistes.length ? `<ul>${pistes.map(k => li(PISTES[k], lis(`${v}.fantome.${k}`) ? 'Fantôme enregistré' : '', `<time>${tps(r[k])}</time>`)).join('')}</ul>` : '<p class="n">Aucun tour valide pour l’instant.</p>'}</section>
+<section><h3>Campagnes en ${nom}</h3>${cours || P.length ? `<ul>${cours ? li('Campagne en cours', `Manche ${c.round + 1} sur ${c.ids.length}`) : ''}${P.slice().reverse().slice(0, 8).map(q => li(q.pos === 1 ? 'Terminée : champion' : `Terminée : ${q.pos}e place`, `${new Date(q.t).toLocaleDateString('fr-FR')}, difficulté ${q.niveau}, ${q.pts} points`)).join('')}</ul>` : '<p class="n">Aucune campagne commencée.</p>'}</section>`;
   }
   campagnes() { const L = [], c = lis('bataille.campagne'), n = lis('bataille.naval'), g = s => s.filter(x => x > 0).length; if (Array.isArray(c?.stars)) L.push(['Campagne terrestre', g(c.stars), c.stars.length]); for (const [k, p] of Object.entries(n?.camps || {})) if (Array.isArray(p?.stars)) L.push([NAVALES[k] || 'Campagne navale', g(p.stars), p.stars.length]); if (Array.isArray(n?.qin?.stars)) L.push(['Le Premier Empereur', g(n.qin.stars), n.qin.stars.length]); return L; }
   vueAmis() {
@@ -98,7 +103,7 @@ ${this.invitations()}<section><h3>Mes amis</h3>${A.length ? `<ul>${A.map(a => th
   }
   invitations() { const L = [...compte.invitations.values()]; return L.length ? `<section><h3>Invitations</h3><ul>${L.map(i => `<li><div><b>${e(i.nom)}</b><span>${NOMS[i.jeu]}</span></div><button class="b p" data-c="oublier" data-v="${i.uid}">Ignorer</button><button class="b p" data-c="venir" data-v="${i.uid}">Rejoindre</button></li>`).join('')}</ul></section>` : ''; }
   vueLigne() {
-    const creer = this.jeu ? `<button class="b g" data-c="creer" data-v="${this.jeu}">Créer une partie</button><p class="n">${this.jeu === 'gt3' ? 'Jusqu’à 6 voitures, avec les mêmes réglages pour tout le monde.' : 'Jusqu’à 4 joueurs, les uns contre les autres ou alliés contre les bots.'} Vous inviterez vos amis juste après.</p>` : `<div class="r"><button class="b g f" data-c="creer" data-v="gt3">Course GT3</button><button class="b g f" data-c="creer" data-v="bataille">Champ de bataille</button></div>`;
+    const creer = this.jeu ? `<button class="b g" data-c="creer" data-v="${this.jeu}">Créer une partie</button><p class="n">${this.jeu === 'gt3' ? 'GT3 ou Hypercar, jusqu’à 6 voitures, avec les mêmes réglages pour tout le monde.' : 'Jusqu’à 4 joueurs, les uns contre les autres ou alliés contre les bots.'} Vous inviterez vos amis juste après.</p>` : `<div class="r"><button class="b g f" data-c="creer" data-v="gt3">Course automobile</button><button class="b g f" data-c="creer" data-v="bataille">Champ de bataille</button></div>`;
     return `<h2>Jouer en ligne</h2><p class="err" role="alert">${e(this.dit)}</p>${this.invitations()}<section style="display:grid;gap:8px">${creer}</section><form data-f="code"><label>Rejoindre avec un code<div class="r"><input class="f" name="code" placeholder="5 lettres ou chiffres" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="5" required><button class="b" type="submit">Rejoindre</button></div></label></form>`;
   }
   vueSalon() {

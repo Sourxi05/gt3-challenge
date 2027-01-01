@@ -70,7 +70,7 @@ export class Crew {
   }
   // un mecanicien par roue : il se poste, court, s'accroupit, visse, se releve
   wheelman(p, car, dt, gone) {
-    const P = this.P, m = 1 / P.ds, front = p.w < 2, left = p.w % 2 === 0, ub = P.ub[p.k], wu = ub + (front ? 1.42 : -1.36) * m, we = P.eb + (left ? -1.52 : 1.52); p.tyreAt = null;
+    const P = this.P, m = 1 / P.ds, front = p.w < 2, left = p.w % 2 === 0, ub = P.ub[p.k], wu = ub + (front ? CAR.fa : CAR.ra) * m, we = P.eb + (left ? -1.52 : 1.52); p.tyreAt = null;
     if (!car) { if (Math.abs(p.u - p.hu) * P.ds > .15 || Math.abs(p.e - p.he) > .15) { if (gone && left && !p.back) { const y = P.pos(p.u, 0).yaw; this.play(p, 'idle'); this.turn(p, y, dt); if (gone.vx > 4) p.back = 1; } else { const e = p.e < P.eb + 1.6 && Math.abs(p.u - ub) * P.ds < 3.4 ? null : 1; if (!e) this.walk(p, ub + (front ? 4 : -4) * m, p.e, 2.6, dt); else this.walk(p, p.hu, p.he, 1.7, dt); } } else { p.back = 0; p.v = 0; this.play(p, p.home, R() * 4); this.turn(p, P.pos(p.u, 0).yaw + p.face * P.sd, dt); } p.done = 0; return; }
     if (!car.stop) { // la voiture approche : postes de part et d'autre de l'emplacement
       const tu = ub + (front ? 3.7 : left ? 3.0 : -3.4) * m, te = left ? P.eb - (front ? 1.7 : 2.0) : P.eb + 1.75; if (this.walk(p, front && !left ? ub + 2.6 * m : tu, front && !left ? P.fac - .7 : te, 3.6, dt)) { this.play(p, 'idle', R() * 2); this.turn(p, P.pos(p.u, 0).yaw + Math.PI, dt); } return; }

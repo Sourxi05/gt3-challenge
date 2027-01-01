@@ -47,7 +47,7 @@ export class Session {
   defaultOrder(start) { const r = this.rnd, a = this.cars.map(c => c.id).filter(i => i).sort((x, y) => (this.skills[y] - this.skills[x]) * .6 + (r() - .5) * .9); a.splice(start - 1, 0, 0); return a; }
   put(c, s, d, v) {
     const p = this.trk.pos(s, d); Object.assign(c, { x: p.x, z: p.z, yaw: p.yaw, vx: v, vy: 0, r: 0, steer: 0, i: p.i, f: p.f, d, thr: 0, brk: 0, gear: 1, ax: 0, ay: 0, inPit: false, onPit: false, pu: undefined, stop: null });
-    while (c.gear < 6 && v > CAR.gears[c.gear] * .95) c.gear++; this.trk.locate(c, c.x, c.z); c.ls = c.s;
+    while (c.gear < CAR.gears.length - 1 && v > CAR.gears[c.gear] * .95) c.gear++; this.trk.locate(c, c.x, c.z); c.ls = c.s;
   }
   // changement du reglage en cours de seance
   setDamage(m) { if (m === this.dmgMode) return; this.dmgMode = m; for (const c of this.cars) { c.dmg = m === 'non' && !c.dm ? null : c.dmg || newDamage(); effects(c, this.dmgOf(c)); } }
@@ -79,7 +79,7 @@ export class Session {
       this.burn(c, dt); if (c.dmg && this.dmgOf(c) === 'complet') wear(c, dt, 'complet'); this.pitControls(c); step(c, trk, dt); this.pitStep(c, dt); this.track(c, dt); if (c.imp) { if (c.dmg && !c.stop && !c.fin) for (let k = 0; k < c.imp.length; k += 4) impact(c, c.imp[k], c.imp[k + 1], c.imp[k + 2], c.imp[k + 3], this.time, this.dmgOf(c), this.rnd); c.imp = null; }
     }
     if (go && this.touch !== false) for (let a = 0; a < (this.net ? 1 : cars.length); a++) for (let b = a + 1; b < cars.length; b++) {
-      const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > 5 || Math.abs(A.z - B.z) > 5 || A.ghostT > 0 || B.ghostT > 0) continue;
+      const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > CAR.len + .45 || Math.abs(A.z - B.z) > CAR.len + .45 || A.ghostT > 0 || B.ghostT > 0) continue;
       const im = collide(A, B); if (im) { if (this.net) this.bump(B, im); else if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
     }
     if (this.bumped) this.grudge(); if (this.crash || this.mad) this.vendetta(dt);
