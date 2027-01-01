@@ -5,7 +5,7 @@ La page d'accueil permet de choisir son jeu.
 
 - **Champ de bataille** (`champ-de-bataille.html`, code dans `js/games/bataille/`) : jeu de stratégie.
   Campagne, mode libre, défense du royaume et batailles navales contre des bots, ou en ligne jusqu'à 4 joueurs.
-- **GT3 Challenge** (`gt3.html`) : course automobile 3D.
+- **GT3 Challenge** (`gt3.html`) : course automobile 3D, en GT3 ou en Hypercar.
   Six circuits réels, 22 adversaires, course libre, campagne et essais libres, ou course en ligne jusqu'à 6 voitures.
 
 Rien à installer : ouvrez l'adresse du site. Sans compte, les records et les parties restent dans votre navigateur.

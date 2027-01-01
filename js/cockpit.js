@@ -1,15 +1,17 @@
-// Vue conducteur : habitacle de GT3, volant, tableau de bord, mains du pilote et retroviseurs.
+// Vue conducteur : habitacle de GT3 (celui de l'hypercar est dans cockpit-hyper.js), volant, tableau de bord, mains du pilote et retroviseurs.
 // Repere de l'habitacle : l'oeil du pilote est en (0, EYE, 0), x vers la droite, y vers le haut, z vers l'arriere. Metres.
 import * as T from '../vendor/three.module.js';
 import { canvas, tex } from './textures.js';
 import { Dash } from './dash.js';
+import { CAR } from './physics.js';
+import { HY, cabinHyper, wheelHyper, paddleHyper } from './cockpit-hyper.js';
 export const EYE = 1.045;
-const V = (x, y, z) => new T.Vector3(x, y, z), lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, cl = (x, a, b) => Math.min(b, Math.max(a, x));
+export const V = (x, y, z) => new T.Vector3(x, y, z), lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, cl = (x, a, b) => Math.min(b, Math.max(a, x));
 // matieres : le meme programme dessine tout, chaque sommet porte la sienne
-const K = { PLA: 0, CARB: 1, SUEDE: 2, METAL: 3, PAINT: 4, RUB: 5, LED: 6, FAB: 7, SUIT: 8 };
-const BLK = [.012, .012, .013], DK = [.022, .022, .024], GR = [.055, .057, .062], ALU = [.52, .53, .55];
+export const K = { PLA: 0, CARB: 1, SUEDE: 2, METAL: 3, PAINT: 4, RUB: 5, LED: 6, FAB: 7, SUIT: 8 };
+export const BLK = [.012, .012, .013], DK = [.022, .022, .024], GR = [.055, .057, .062], ALU = [.52, .53, .55];
 // ---- accumulateur : une seule geometrie par piece mobile ----
-class Kit {
+export class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; this.k = []; this.u = []; this.i = []; }
   add(g, m = null, c = DK, k = 0, uv = null) {
     if (m) g.applyMatrix4(m); const P = g.attributes.position, N = g.attributes.normal, o = this.p.length / 3; for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = P.getY(i), d = P.getZ(i); this.p.push(a, b, d); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.c.push(...c); this.k.push(k); const t = uv ? uv(a, b, d, N.getX(i), N.getY(i), N.getZ(i), i) : null; this.u.push(t ? t[0] : -1, t ? t[1] : -1); }
@@ -17,13 +19,13 @@ class Kit {
   }
   build() { const g = new T.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new T.Float32BufferAttribute(a, s)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('aK', this.k, 1); f('uv', this.u, 2); g.setIndex(this.i); return g; }
 }
-const at = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
-const round = (P, r) => { const s = new T.Shape(), n = P.length; P.forEach((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], R = p[2] ?? r, e = q => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(R, l * .48) / l; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }, A = e(a), B = e(b); s[i ? 'lineTo' : 'moveTo'](...A); s.quadraticCurveTo(p[0], p[1], ...B); }); s.closePath(); return s; };
-const slab = (sh, d, b = .0015, holes = [], seg = 2) => { sh.holes.push(...holes); const g = new T.ExtrudeGeometry(sh, { depth: d - 2 * b, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: seg, curveSegments: 5 }); g.translate(0, 0, -d / 2 + b); return g; };
-const box = (w, h, d, r = .004, b = .002) => slab(round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r), d, b);
-const turn = (P, n = 20) => { const g = new T.LatheGeometry(P.map(p => new T.Vector2(p[0], p[1])), n); g.rotateX(Math.PI / 2); return g; };
+export const at = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
+export const round = (P, r) => { const s = new T.Shape(), n = P.length; P.forEach((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], R = p[2] ?? r, e = q => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(R, l * .48) / l; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }, A = e(a), B = e(b); s[i ? 'lineTo' : 'moveTo'](...A); s.quadraticCurveTo(p[0], p[1], ...B); }); s.closePath(); return s; };
+export const slab = (sh, d, b = .0015, holes = [], seg = 2) => { sh.holes.push(...holes); const g = new T.ExtrudeGeometry(sh, { depth: d - 2 * b, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: seg, curveSegments: 5 }); g.translate(0, 0, -d / 2 + b); return g; };
+export const box = (w, h, d, r = .004, b = .002) => slab(round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r), d, b);
+export const turn = (P, n = 20) => { const g = new T.LatheGeometry(P.map(p => new T.Vector2(p[0], p[1])), n); g.rotateX(Math.PI / 2); return g; };
 // tube a section variable le long d'une courbe ; sec(t, a) rend [rayon le long de n, rayon le long de b]
-function tube(pts, sec, n = 48, m = 12, cap = true) {
+export function tube(pts, sec, n = 48, m = 12, cap = true) {
   const c = pts.getPointAt ? pts : new T.CatmullRomCurve3(pts.map(p => V(...p)), false, 'centripetal'), F = c.computeFrenetFrames(n), P = [], I = [], A = V(0, 0, 0), Z = V(0, 0, 1);
   for (let i = 0; i <= n; i++) { const t = i / n, q = c.getPointAt(t), tg = F.tangents[i], b = Math.abs(tg.z) < .9 ? Z.clone().addScaledVector(tg, -tg.z).normalize() : V(1, 0, 0), nn = V(0, 0, 0).crossVectors(b, tg); for (let j = 0; j < m; j++) { const a = j / m * 6.28319, r = typeof sec === 'number' ? [sec, sec] : sec(t, a); A.copy(q).addScaledVector(nn, Math.cos(a) * r[0]).addScaledVector(b, Math.sin(a) * r[1]); P.push(A.x, A.y, A.z); } }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m; I.push(a, b, a + m, b, b + m, a + m); }
@@ -39,17 +41,17 @@ const BTN = [ // x, y, rayon, couleur, texte
   [-.046, .035, .0062, '#15171a', 'N'], [.046, .035, .0062, '#15171a', 'PAGE']];
 const KNOB = [[-.043, -.056, .0125, 'TC', '#e8b400'], [0, -.062, .0145, 'MOTEUR', '#e7e7e2'], [.043, -.056, .0125, 'ABS', '#2f8bf0']];
 const SW = [[-.105, 'CONTACT'], [-.075, 'POMPE 1'], [-.045, 'POMPE 2'], [-.015, 'PHARES'], [.015, 'PLUIE'], [.045, 'VENTIL.'], [.075, 'DÉSEMB.'], [.105, 'RADIO']];
-function labels() {
+function labels({ BTN, KNOB, LOGO = .004, LAB = [20, 21] }) {
   const c = canvas(1024, 1024), x = c.getContext('2d'), F = (s, w = 700) => `${w} ${s}px "Saira Condensed","Arial Narrow",Arial`, k = 1024 / WB[2], X = a => (a - WB[0]) * k, Y = b => 640 - (b - WB[1]) * k; x.clearRect(0, 0, 1024, 1024); x.textAlign = 'center'; x.textBaseline = 'middle';
-  for (const [a, b, r, col, t] of BTN) { x.strokeStyle = col === '#15171a' ? '#c9ccd0' : col; x.lineWidth = 3; x.beginPath(); x.arc(X(a), Y(b), r * k + 9, 0, 7); x.stroke(); x.fillStyle = '#f1f1ec'; x.font = F(20); x.fillText(t, X(a), Y(b) - (r * k + 21)); }
+  for (const [a, b, r, col, t] of BTN) { x.strokeStyle = col === '#15171a' ? '#c9ccd0' : col; x.lineWidth = 3; x.beginPath(); x.arc(X(a), Y(b), r * k + 9, 0, 7); x.stroke(); x.fillStyle = '#f1f1ec'; x.font = F(LAB[0]); x.fillText(t, X(a), Y(b) - (r * k + LAB[1])); }
   for (const [a, b, r, t, col] of KNOB) { x.font = F(19); for (let i = 0; i < 12; i++) { const g = -2.35 + i * .427, R = r * k + 10; x.strokeStyle = x.fillStyle = i > 9 ? '#ff5a4a' : '#f1f1ec'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(X(a) + Math.sin(g) * R, Y(b) - Math.cos(g) * R); x.lineTo(X(a) + Math.sin(g) * (R + 7), Y(b) - Math.cos(g) * (R + 7)); x.stroke(); } x.fillStyle = col; x.font = F(23, 800); x.fillText(t, X(a), Y(b) - r * k - 30); }
-  x.save(); x.translate(X(0), Y(.004)); x.fillStyle = '#f4f4f0'; x.font = 'italic 800 34px "Saira Condensed","Arial Narrow",Arial'; x.fillText('VOLTIS', 0, 88); x.fillStyle = '#c3121a'; x.fillRect(-44, 106, 88, 4); x.restore();
+  x.save(); x.translate(X(0), Y(LOGO)); x.fillStyle = '#f4f4f0'; x.font = 'italic 800 34px "Saira Condensed","Arial Narrow",Arial'; x.fillText('VOLTIS', 0, 88); x.fillStyle = '#c3121a'; x.fillRect(-44, 106, 88, 4); x.restore();
   // panneau : 0,28 x 0,17 m sur 1024 x 384
   const q = 1024 / .28, U = a => 512 + a * q; x.save(); x.translate(0, 640); x.fillStyle = '#eceff1'; x.font = F(23, 600); for (const [a, t] of SW) x.fillText(t, U(a), 40); x.strokeStyle = '#8c9298'; x.lineWidth = 2; for (const [a, b, w, h] of [[14, 16, 996, 176], [14, 206, 330, 166], [356, 206, 654, 166]]) { x.strokeRect(a, b, w, h); }
   x.fillStyle = '#ff4a3a'; x.font = F(25, 800); x.fillText('COUPE-CIRCUIT', 178, 226); x.fillStyle = '#eceff1'; x.font = F(23, 600); ['DÉMARREUR', 'EXTINCTEUR', 'RÉPARTITION'].forEach((t, i) => x.fillText(t, 462 + i * 220, 226)); x.restore();
   return c;
 }
-const labUV = (a, b) => [(a - WB[0]) / WB[2], 1 - (640 - (b - WB[1]) * 1024 / WB[2]) / 1024];
+export const labUV = (a, b) => [(a - WB[0]) / WB[2], 1 - (640 - (b - WB[1]) * 1024 / WB[2]) / 1024];
 
 // ---- volant ----
 const GRIP = [[-.124, .098, .004], [-.139, .078, .002], [-.149, .040, 0], [-.151, 0, 0], [-.146, -.040, 0], [-.130, -.076, 0], [-.098, -.100, 0], [-.05, -.107, 0], [0, -.108, 0], [.05, -.107, 0], [.098, -.100, 0], [.130, -.076, 0], [.146, -.040, 0], [.151, 0, 0], [.149, .040, 0], [.139, .078, .002], [.124, .098, .004]];
@@ -80,6 +82,15 @@ function wheelGeo() {
 // palettes en carbone derriere le volant ; origine sur leur axe
 function paddleGeo(s) { const G = new Kit(); G.add(slab(round(s > 0 ? [[.018, -.020], [.076, -.024], [.118, .002], [.122, .034], [.092, .040], [.018, .020]] : [[-.018, -.020], [-.018, .020], [-.092, .040], [-.122, .034], [-.118, .002], [-.076, -.024]], .009), .0030, .0008), at(0, 0, 0), DK, K.CARB); G.add(box(.026, .030, .010, .003), at(s * .026, 0, .004), GR, K.METAL); return G.build(); }
 
+// panneau d'interrupteurs, tourne vers le pilote
+export function panel(G, PAN) {
+  const Q = at(PAN.x, PAN.y, PAN.z, PAN.rx, PAN.ry), q = (x, y, z, rx = 0, ry = 0, rz = 0) => Q.clone().multiply(at(x, y, z, rx, ry, rz)), pU = (a, b) => [.5 + a / .28, 1 - (640 + 192 - b * 1024 / .28) / 1024]; { const g = box(.290, .114, .006, .008, .0015), o = g.attributes.position, u = []; for (let i = 0; i < o.count; i++) u.push(pU(o.getX(i), o.getY(i))); G.add(g, Q, DK, K.CARB, (x, y, z, a, b, c, i) => u[i]); }
+  G.add(box(.30, .124, .05, .010), q(0, 0, -.030), [.016, .016, .017], K.PLA);
+  SW.forEach(([x], i) => { const y = .018, up = i % 3 !== 1; G.add(turn([[.0062, 0], [.0062, .002], [.0046, .003], [.0040, .005]], 6), q(x, y, .003), ALU, K.METAL); const g = new T.CapsuleGeometry(.0021, .014, 4, 10); g.rotateX(Math.PI / 2); g.translate(0, 0, .011); G.add(g, q(x, y, .004, up ? -.45 : .45), ALU, K.METAL); if (i < 1) for (const s of [-1, 1]) G.add(slab(round([[0, 0], [.022, 0], [.018, .016], [.004, .018]], .004), .0016, .0004), q(x + s * .0085, y + .011, .003, 0, Math.PI / 2, -Math.PI / 2).multiply(at(0, 0, 0)), [.45, .012, .012], K.PAINT); G.add(turn([[0, .0020], [.0018, .0016], [.0022, 0]].reverse(), 10), q(x, y - .022, .003), up ? [.05, .9, .2] : [.9, .25, .02], K.LED, () => [2, up ? 1 : .15]); });
+  G.add(turn([[.0125, 0], [.0125, .004], [.0105, .006]], 28), q(-.0915, -.032, .003), [.55, .42, .02], K.PAINT); G.add(turn([[0, .017], [.0085, .017], [.0105, .0155], [.0108, .010], [.0068, .008], [.0065, 0]].reverse(), 26), q(-.0915, -.032, .004), [.55, .012, .012], K.PAINT);
+  G.add(turn([[0, .0070], [.006, .0068], [.0085, .0055], [.0090, 0]].reverse(), 24), q(-.0135, -.032, .003), [.04, .40, .10], K.RUB); G.add(turn([[.0118, 0], [.0118, .003], [.0098, .004]], 24), q(-.0135, -.032, .003), ALU, K.METAL); { const g = new T.TorusGeometry(.0085, .0018, 8, 22); G.add(g, q(.0465, -.036, .010, .5), [.60, .02, .02], K.PAINT); G.add(turn([[.004, 0], [.004, .009], [0, .009]], 12), q(.0465, -.030, .003), ALU, K.METAL); }
+  { const s = new T.Shape(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 6.2832, r = .0125 * (.94 + .06 * Math.sign(Math.sin(a * 15))); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } G.add(slab(s, .013, .0012), q(.1065, -.032, .0095), [.04, .04, .043], K.METAL); G.add(box(.0016, .009, .001, .0004, .0003), q(.1065, -.0265, .0163), [.8, .8, .8], K.RUB); }
+}
 // ---- habitacle fixe ----
 const DISP = { x: 0, y: .842, z: -.80, rx: -.20, w: .196, h: .098, k: 1.16 }, PAN = { x: .405, y: .782, z: -.80, rx: -.42, ry: -.36 }, HDR = -.44, ROOF = 1.262, L = -.43, RR = 1.15;
 const PIL = [[[L + .03, .79, -1.16], [L + .10, ROOF, HDR + .06]], [[RR - .03, .79, -1.16], [RR - .10, ROOF, HDR + .06]]];
@@ -96,13 +107,7 @@ function cabinGeo() {
   for (let i = 0; i < 16; i++) { const x = -.0825 + i * .011; G.add(turn([[.0044, 0], [.0044, .0014], [.0036, .0018]], 14), on(x, .0590, -.0008), GR, K.METAL); G.add(turn([[0, .0022], [.0020, .0019], [.0034, .0008], [.0035, 0]].reverse(), 14), on(x, .0590, -.0006), [1, 1, 1], K.LED, () => [i / 16, 0]); }
   for (const s of [-1, 1]) for (const y of [-.054, .044]) G.add(turn([[0, .0008], [.0012, .0008], [.0013, .0018], [.0024, .0018], [.0027, 0]].reverse(), 10), on(s * .1065, y, 0), ALU, K.METAL);
   G.add(box(.05, .06, .10, .008), at(0, .80, -.89), DK, K.METAL);
-  // panneau d'interrupteurs, tourne vers le pilote
-  const Q = at(PAN.x, PAN.y, PAN.z, PAN.rx, PAN.ry), q = (x, y, z, rx = 0, ry = 0, rz = 0) => Q.clone().multiply(at(x, y, z, rx, ry, rz)), pU = (a, b) => [.5 + a / .28, 1 - (640 + 192 - b * 1024 / .28) / 1024]; { const g = box(.290, .114, .006, .008, .0015), o = g.attributes.position, u = []; for (let i = 0; i < o.count; i++) u.push(pU(o.getX(i), o.getY(i))); G.add(g, Q, DK, K.CARB, (x, y, z, a, b, c, i) => u[i]); }
-  G.add(box(.30, .124, .05, .010), q(0, 0, -.030), [.016, .016, .017], K.PLA);
-  SW.forEach(([x], i) => { const y = .018, up = i % 3 !== 1; G.add(turn([[.0062, 0], [.0062, .002], [.0046, .003], [.0040, .005]], 6), q(x, y, .003), ALU, K.METAL); const g = new T.CapsuleGeometry(.0021, .014, 4, 10); g.rotateX(Math.PI / 2); g.translate(0, 0, .011); G.add(g, q(x, y, .004, up ? -.45 : .45), ALU, K.METAL); if (i < 1) for (const s of [-1, 1]) G.add(slab(round([[0, 0], [.022, 0], [.018, .016], [.004, .018]], .004), .0016, .0004), q(x + s * .0085, y + .011, .003, 0, Math.PI / 2, -Math.PI / 2).multiply(at(0, 0, 0)), [.45, .012, .012], K.PAINT); G.add(turn([[0, .0020], [.0018, .0016], [.0022, 0]].reverse(), 10), q(x, y - .022, .003), up ? [.05, .9, .2] : [.9, .25, .02], K.LED, () => [2, up ? 1 : .15]); });
-  G.add(turn([[.0125, 0], [.0125, .004], [.0105, .006]], 28), q(-.0915, -.032, .003), [.55, .42, .02], K.PAINT); G.add(turn([[0, .017], [.0085, .017], [.0105, .0155], [.0108, .010], [.0068, .008], [.0065, 0]].reverse(), 26), q(-.0915, -.032, .004), [.55, .012, .012], K.PAINT);
-  G.add(turn([[0, .0070], [.006, .0068], [.0085, .0055], [.0090, 0]].reverse(), 24), q(-.0135, -.032, .003), [.04, .40, .10], K.RUB); G.add(turn([[.0118, 0], [.0118, .003], [.0098, .004]], 24), q(-.0135, -.032, .003), ALU, K.METAL); { const g = new T.TorusGeometry(.0085, .0018, 8, 22); G.add(g, q(.0465, -.036, .010, .5), [.60, .02, .02], K.PAINT); G.add(turn([[.004, 0], [.004, .009], [0, .009]], 12), q(.0465, -.030, .003), ALU, K.METAL); }
-  { const s = new T.Shape(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 6.2832, r = .0125 * (.94 + .06 * Math.sign(Math.sin(a * 15))); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } G.add(slab(s, .013, .0012), q(.1065, -.032, .0095), [.04, .04, .043], K.METAL); G.add(box(.0016, .009, .001, .0004, .0003), q(.1065, -.0265, .0163), [.8, .8, .8], K.RUB); }
+  panel(G, PAN);
   // aerateurs orientables
   for (const [x, y, z, ry] of [[-.275, .775, -.945, .28], [.70, .772, -.955, -.2], [.92, .772, -.965, -.3]]) { const M = at(x, y, z, -.12, ry), e = (a, b, c, r = 0) => M.clone().multiply(at(a, b, c, r)); G.add(turn([[.036, -.01], [.040, .004], [.038, .010], [.033, .010], [.030, 0], [.030, -.03]], 36), M, [.03, .03, .033], K.METAL); G.add(turn([[0, -.028], [.031, -.028]].reverse(), 24), M, [.003, .003, .003], K.PLA); for (let i = -2; i <= 2; i++) G.add(box(Math.sqrt(.030 ** 2 - (i * .0105) ** 2) * 2, .0014, .016, .0006, .0003), e(0, i * .0105, -.004, .3), [.02, .02, .022], K.PLA); G.add(turn([[0, .008], [.005, .007], [.006, 0]].reverse(), 14), M, ALU, K.METAL); }
   // montants, traverse, toit et arceau
@@ -120,6 +125,9 @@ function cabinGeo() {
 }
 const MIR = { x: .075, y: 1.206, z: -.52, w: .212, h: .054, rx: .30, ry: -.12 }, SIDE = [{ x: -.62, y: .925, z: -.93, ry: .42 }, { x: 1.36, y: .925, z: -.93, ry: -.75 }];
 
+const GT = { EYE, L, RR, ROOF, HDR, PIL, DISP, MIR, SIDE, BELT: .80, CUT: .02, low: [.52, .93], BTN, KNOB, col: [0, .792, -.585, -.34], turn: 1.75, grip: [.151, -.014, .002], pad: [0, .004, -.026], sh: [.20, .86, .06], cabin: cabinGeo, wheel: wheelGeo, paddle: paddleGeo, rc: [-2.30, 1.18] }, cfg = () => CAR.cls === 'hyper' ? HY : GT;
+export const eyeY = () => cfg().EYE;
+
 // ---- mains : pose calculee sur le squelette, une fois au chargement ----
 let HAND = null;
 export function loadHand(j) {
@@ -136,9 +144,9 @@ function poseHand(pose, pull) {
 }
 // main droite dans le repere du volant ; la gauche est son reflet
 export const HOLD = { c: [.002, -.047, .012], g: [.151, -.014, .002], yaw: 24, pitch: 16, roll: 4, k: .97, inf: .0010 };
-function handGeo(side) {
+function handGeo(side, grip) {
   const H = HAND, d = Math.PI / 180, B = new T.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1); // paume -x -> -X, doigts -y -> -Z, pouce -z -> +Y
-  B.makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)); const E = new T.Matrix4().makeRotationFromEuler(new T.Euler(HOLD.pitch * d, HOLD.yaw * d, HOLD.roll * d, 'YXZ')), M = new T.Matrix4().makeTranslation(...HOLD.g).multiply(E).multiply(B).multiply(new T.Matrix4().makeScale(HOLD.k, HOLD.k, HOLD.k)).multiply(new T.Matrix4().makeTranslation(...HOLD.c.map(x => -x))); if (side < 0) M.premultiply(new T.Matrix4().makeScale(-1, 1, 1));
+  B.makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0)); const E = new T.Matrix4().makeRotationFromEuler(new T.Euler(HOLD.pitch * d, HOLD.yaw * d, HOLD.roll * d, 'YXZ')), M = new T.Matrix4().makeTranslation(...grip).multiply(E).multiply(B).multiply(new T.Matrix4().makeScale(HOLD.k, HOLD.k, HOLD.k)).multiply(new T.Matrix4().makeTranslation(...HOLD.c.map(x => -x))); if (side < 0) M.premultiply(new T.Matrix4().makeScale(-1, 1, 1));
   const mk = pull => { const g = new T.BufferGeometry(), P = poseHand(POSE, pull); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(H.ix, 1)); g.computeVertexNormals(); const N = g.attributes.normal.array; for (let i = 0; i < P.length; i++) P[i] += N[i] * HOLD.inf; return g; }, a = mk(0), b = mk(1); b.applyMatrix4(M); a.applyMatrix4(M);
   a.setAttribute('aP2', b.attributes.position); a.setAttribute('aR', new T.BufferAttribute(H.P, 3)); const pad = new Float32Array(H.n), v = V(0, 0, 0), kn = []; for (const f of FING) for (const [p, q, r] of [['metacarpal', .93, .0125], ['phalanx-proximal', .48, .0105], ['phalanx-intermediate', .5, .0075]]) { const A = H.J[`${f}-${p}`].slice(1), nx = { metacarpal: 'phalanx-proximal', 'phalanx-proximal': 'phalanx-intermediate', 'phalanx-intermediate': 'phalanx-distal' }[p], C = H.J[`${f}-${nx}`].slice(1); kn.push([V(...A).lerp(V(...C), q), r]); }
   for (let i = 0; i < H.n; i++) { v.fromArray(H.P, i * 3); let m = 9; for (const [p, r] of kn) { const dy = (v.y - p.y) / (r * 1.25), dz = (v.z - p.z) / r; m = Math.min(m, Math.hypot(dy, dz)); } pad[i] = m; } a.setAttribute('aQ', new T.BufferAttribute(pad, 1)); if (side < 0) { const I = new Uint16Array(H.ix); for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } a.setIndex(new T.BufferAttribute(I, 1)); } a.computeVertexNormals(); b.dispose();
@@ -152,9 +160,9 @@ function sleeveGeo(r0, r1, len, folds, sd) { const n = 46, m = 28, P = [], I = [
 let NZ = null; function grain() { if (NZ) return NZ; const n = 256, D = new Uint8Array(n * n * 4); let q = 7; for (let i = 0; i < D.length; i++) { q = (q * 16807) % 2147483647; D[i] = q >> 8 & 255; } NZ = new T.DataTexture(D, n, n); NZ.wrapS = NZ.wrapT = T.RepeatWrapping; NZ.magFilter = T.LinearFilter; NZ.minFilter = T.LinearMipmapLinearFilter; NZ.generateMipmaps = true; NZ.anisotropy = 2; NZ.needsUpdate = true; return NZ; }
 const NOI = 'uniform sampler2D uNz;\n#define GN(f) textureGrad(uNz,tp*(f)*.00390625,tdx*(f)*.00390625,tdy*(f)*.00390625).r\n';
 const f3 = v => v.map(x => x.toFixed(4)).join(',');
-const SUN = `uniform mat4 uVC; uniform vec3 uSl,uScr,uA,uB; uniform float uNi,uRev,uRf,uDay; uniform sampler2D uLab; varying vec3 vL,vLn; varying float vK; varying vec2 vU;
+const SUN = ({ ROOF, L, RR, HDR, PIL, BELT, CUT }) => `uniform mat4 uVC; uniform vec3 uSl,uScr,uA,uB; uniform float uNi,uRev,uRf,uDay; uniform sampler2D uLab; varying vec3 vL,vLn; varying float vK; varying vec2 vU;
  float seg(vec3 p,vec3 d,vec3 a,vec3 b){ vec3 u=b-a,w=a-p; float uu=dot(u,u),ud=dot(u,d),uw=dot(u,w),dw=dot(d,w),D=uu-ud*ud; float s=clamp(D>1e-5?(ud*dw-uw)/D:0.,0.,1.); vec3 q=a+u*s; float t=max(0.,dot(q-p,d)); return t>0.?length(q-p-d*t):9.; }
- float sunIn(vec3 p){ vec3 d=uSl; if(d.y<-.02) return 0.; float t=(${ROOF.toFixed(3)}-p.y)/max(d.y,.001), xs=d.x<0.?${L.toFixed(3)}:${RR.toFixed(3)}, ts=abs(d.x)>1e-4?(xs-p.x)/d.x:1e4, r; if(ts<t){ vec3 q=p+d*ts; r=smoothstep(.80,.83,q.y)*smoothstep(.02,-.02,q.z)*(1.-smoothstep(1.20,1.25,q.y)); } else { vec3 q=p+d*t; r=smoothstep(${HDR.toFixed(3)},${(HDR - .03).toFixed(3)},q.z); }
+ float sunIn(vec3 p){ vec3 d=uSl; if(d.y<-.02) return 0.; float t=(${ROOF.toFixed(3)}-p.y)/max(d.y,.001), xs=d.x<0.?${L.toFixed(3)}:${RR.toFixed(3)}, ts=abs(d.x)>1e-4?(xs-p.x)/d.x:1e4, r; if(ts<t){ vec3 q=p+d*ts; r=smoothstep(${BELT.toFixed(3)},${(BELT + .03).toFixed(3)},q.y)*smoothstep(${CUT.toFixed(3)},${(CUT - .04).toFixed(3)},q.z)*(1.-smoothstep(${(ROOF - .06).toFixed(3)},${(ROOF - .01).toFixed(3)},q.y)); } else { vec3 q=p+d*t; r=smoothstep(${HDR.toFixed(3)},${(HDR - .03).toFixed(3)},q.z); }
   r*=smoothstep(.030,.044,seg(p,d,vec3(${f3(PIL[0][0])}),vec3(${f3(PIL[0][1])}))); r*=smoothstep(.030,.044,seg(p,d,vec3(${f3(PIL[1][0])}),vec3(${f3(PIL[1][1])}))); return r; }\n`;
 const SURF = `
  float kd=floor(vK+.5), cR=.6, cM=0., cH=0., cSh=0., cE=0.; vec3 cc=diffuseColor.rgb, cEm=vec3(0.); vec3 an=abs(vLn); vec3 ddx=dFdx(vL),ddy=dFdy(vL); bool ax=an.x>an.y&&an.x>an.z, ay=an.y>an.z; vec2 tp=ax?vL.zy:ay?vL.xz:vL.xy, tdx=ax?ddx.zy:ay?ddx.xz:ddx.xy, tdy=ax?ddy.zy:ay?ddy.xz:ddy.xy; if(vU.x>=0.&&(kd<5.5||kd>6.5)){ tp=vU*.32; tdx=dFdx(vU)*.32; tdy=dFdy(vU)*.32; } float px=max(length(fwidth(vL)),1e-6);
@@ -185,29 +193,29 @@ const SURF = `
  if(vU.x>=0.&&(kd<5.5||kd>6.5)){ vec4 lb=texture2D(uLab,vU); cc=mix(cc,lb.rgb*.80,lb.a); cR=mix(cR,.55,lb.a); cM*=1.-lb.a; cH*=1.-lb.a; cEm+=lb.rgb*lb.a*uNi*.42; }
  diffuseColor.rgb=cc;`;
 const BUMP = `{ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gg=sign(dt)*(dFdx(cH)*r1+dFdy(cH)*r2); float lm=length(gg)/max(abs(dt),1e-12); if(lm>1.6) gg*=1.6/lm; normal=normalize(abs(dt)*normal-gg); }`;
-const LIGHT = `{ vec3 cp=(uVC*vec4(-vViewPosition,1.)).xyz, cn=normalize((uVC*vec4(normal,0.)).xyz); float s=sunIn(cp), low=smoothstep(.52,.93,cp.y), ao=mix(.24,1.,low)*mix(.55,1.,smoothstep(-.6,.5,cn.y))*mix(1.,.62,smoothstep(-.55,-.1,cp.z)*step(1.0,cp.y));
+const LIGHT = ({ L, RR, DISP, low }) => `{ vec3 cp=(uVC*vec4(-vViewPosition,1.)).xyz, cn=normalize((uVC*vec4(normal,0.)).xyz); float s=sunIn(cp), low=smoothstep(${low[0].toFixed(3)},${low[1].toFixed(3)},cp.y), ao=mix(.24,1.,low)*mix(.55,1.,smoothstep(-.6,.5,cn.y))*mix(1.,.62,smoothstep(-.55,-.1,cp.z)*step(${(low[1] + .07).toFixed(3)},cp.y));
   if(cp.x<${(L - .04).toFixed(3)}||cp.x>${(RR + .04).toFixed(3)}){ s=1.; ao=1.; }
   reflectedLight.directDiffuse*=s; reflectedLight.directSpecular*=s; reflectedLight.indirectDiffuse*=ao*1.9; reflectedLight.indirectSpecular*=ao*.95; float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); reflectedLight.indirectDiffuse*=1.+cSh*fr*1.6;
   vec3 l=vec3(${DISP.x.toFixed(3)},${DISP.y.toFixed(3)},${(DISP.z + .02).toFixed(3)})-cp; float d2=dot(l,l); vec3 ln=l/sqrt(d2); float f=max(0.,dot(cn,ln)*.8+.2)*smoothstep(-.05,.3,-ln.z*1.0)/(.010+d2)*.010; reflectedLight.directDiffuse+=diffuseColor.rgb*uScr*f; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.62,.75)*uNi*.17*(.45+.55*cn.y); diffuseColor.rgb*=cp.x<${(L - .04).toFixed(3)}?1.:.50*low; }\n`;
 function mat(U, hand) {
-  const m = new T.MeshStandardMaterial({ vertexColors: !hand, roughness: 1, metalness: 0, envMapIntensity: 1, side: T.DoubleSide }); if (hand) m.defines = { ...m.defines, GANT: 1 }; m.P = { value: 0 };
+  const m = new T.MeshStandardMaterial({ vertexColors: !hand, roughness: 1, metalness: 0, envMapIntensity: 1, side: T.DoubleSide }); if (hand) m.defines = { ...m.defines, GANT: 1 }; m.P = { value: 0 }; const q = cfg(), key = 'habitacle' + CAR.cls + (hand ? 1 : 0);
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uP: m.P });
     s.vertexShader = (hand ? 'attribute vec3 aP2,aR; attribute float aQ; uniform float uP; varying vec3 vRs,vRn; varying float vQ;\n' : 'attribute float aK;\n') + 'uniform vec3 uOff; varying vec3 vL,vLn; varying float vK; varying vec2 vU;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vL=position; vLn=normal; ${hand ? 'transformed=mix(position,aP2,uP); vK=9.; vU=vec2(-1.); vRs=aR; vRn=aN; vQ=aQ;' : 'vK=aK; vU=uv;'}`).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\n worldPosition.xyz+=uOff;\n#endif\n#include <shadowmap_vertex>'); if (hand) s.vertexShader = 'attribute vec3 aN;\n' + s.vertexShader;
-    s.fragmentShader = (hand ? 'varying vec3 vRs,vRn; varying float vQ;\n' : '') + NOI + SUN + s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + SURF).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=cR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=cM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=cEm;').replace('#include <lights_fragment_end>', LIGHT + '#include <lights_fragment_end>'); }; m.customProgramCacheKey = () => 'habitacle' + (hand ? 1 : 0); return m;
+    s.fragmentShader = (hand ? 'varying vec3 vRs,vRn; varying float vQ;\n' : '') + NOI + SUN(q) + s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + SURF).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=cR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=cM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=cEm;').replace('#include <lights_fragment_end>', LIGHT(q) + '#include <lights_fragment_end>'); }; m.customProgramCacheKey = () => key; return m;
 }
 
 export class Cockpit {
   constructor(world, xc, skin, q) {
-    this.w = world; this.q = q; const g = this.o = new T.Group(); g.userData.dyn = true; g.rotation.y = -Math.PI / 2; g.position.set(xc - 1.33, 0, -.36); this.eye = [xc - 1.33, EYE, -.36]; this.junk = [];
-    this.lab = tex(labels(), { rep: false, aniso: 8 }); const U = this.U = { uVC: { value: new T.Matrix4() }, uSl: { value: V(0, 1, 0) }, uOff: { value: V(0, 0, 0) }, uScr: { value: V(0, 0, 0) }, uA: { value: V(.5, .02, .02) }, uB: { value: V(.5, .5, .5) }, uNi: { value: 0 }, uRev: { value: 0 }, uRf: { value: 0 }, uDay: { value: q.post ? 4.6 : 1.3 }, uLab: { value: this.lab }, uNz: { value: grain() } };
-    const m = this.m = mat(U, false), add = (p, G, mt) => { const o = new T.Mesh(G, mt); o.userData.dyn = true; o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = -1; p.add(o); this.junk.push(G); return o; }; this.mats = [m]; add(g, cabinGeo(), m);
+    this.w = world; this.q = q; const F = this.F = cfg(), { DISP, MIR, SIDE } = F, hy = CAR.cls === 'hyper'; const g = this.o = new T.Group(); g.userData.dyn = true; g.rotation.y = -Math.PI / 2; g.position.set(xc - 1.33, 0, -CAR.eye); this.eye = [xc - 1.33, F.EYE, -CAR.eye]; this.junk = [];
+    this.lab = tex(labels(F), { rep: false, aniso: 8 }); const U = this.U = { uVC: { value: new T.Matrix4() }, uSl: { value: V(0, 1, 0) }, uOff: { value: V(0, 0, 0) }, uScr: { value: V(0, 0, 0) }, uA: { value: V(.5, .02, .02) }, uB: { value: V(.5, .5, .5) }, uNi: { value: 0 }, uRev: { value: 0 }, uRf: { value: 0 }, uDay: { value: q.post ? 4.6 : 1.3 }, uLab: { value: this.lab }, uNz: { value: grain() } };
+    const m = this.m = mat(U, false), add = (p, G, mt) => { const o = new T.Mesh(G, mt); o.userData.dyn = true; o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = -1; p.add(o); this.junk.push(G); return o; }; this.mats = [m]; add(g, F.cabin(), m);
     // volant sur sa colonne inclinee
-    const col = this.col = new T.Group(); col.position.set(0, .792, -.585); col.rotation.x = -.34; g.add(col); const sp = this.sw = new T.Group(); col.add(sp); add(sp, wheelGeo(), m); this.pad = [-1, 1].map(s => { const o = add(sp, paddleGeo(s), m); o.position.set(0, .004, -.026); return o; });
-    this.hm = [-1, 1].map(() => mat(U, true)); this.mats.push(...this.hm); this.hand = [-1, 1].map((s, i) => { const G = handGeo(s), R = HAND, tmp = new T.BufferGeometry(); tmp.setAttribute('position', new T.BufferAttribute(R.P, 3)); tmp.setIndex(new T.BufferAttribute(R.ix, 1)); tmp.computeVertexNormals(); G.setAttribute('aN', tmp.attributes.normal); return add(sp, G, this.hm[i]); });
+    const col = this.col = new T.Group(); col.position.set(...F.col.slice(0, 3)); col.rotation.x = F.col[3]; g.add(col); const sp = this.sw = new T.Group(); col.add(sp); add(sp, F.wheel(), m); this.pad = [-1, 1].map(s => { const o = add(sp, F.paddle(s), m); o.position.set(...F.pad); return o; });
+    this.hm = [-1, 1].map(() => mat(U, true)); this.mats.push(...this.hm); this.hand = [-1, 1].map((s, i) => { const G = handGeo(s, F.grip), R = HAND, tmp = new T.BufferGeometry(); tmp.setAttribute('position', new T.BufferAttribute(R.P, 3)); tmp.setIndex(new T.BufferAttribute(R.ix, 1)); tmp.computeVertexNormals(); G.setAttribute('aN', tmp.attributes.normal); return add(sp, G, this.hm[i]); });
     // avant-bras et bras de combinaison
     const sl = (a, b, l, f, sd) => { const G = new Kit(); G.add(sleeveGeo(a, b, l, f, sd), null, [1, 1, 1], K.SUIT); return G.build(); }; this.fore = [-1, 1].map((s, i) => { const o = add(g, sl(.0290, .041, .27, .0034, i * 2), m); return o; }); this.arm = [-1, 1].map((s, i) => { const o = add(g, sl(.040, .054, .30, .004, 3 + i), m); return o; });
     // ecran
-    const ds = this.ds = new Dash(DISP.w, DISP.h); const sm = this.sm = new T.MeshStandardMaterial({ color: '#020203', roughness: .16, metalness: 0, emissive: '#ffffff', emissiveMap: ds.b, envMapIntensity: .30 }); this.mats.push(sm); const sc = add(g, new T.PlaneGeometry(DISP.w, DISP.h), sm); sc.position.set(DISP.x, DISP.y, DISP.z); sc.rotation.x = DISP.rx; sc.scale.setScalar(DISP.k); sc.translateZ(-.0029); sc.receiveShadow = false; ds.o.position.z = .0004; sc.add(ds.o);
+    const ds = this.ds = new Dash(DISP.w, DISP.h); const sm = this.sm = new T.MeshStandardMaterial({ color: '#020203', roughness: .16, metalness: 0, emissive: '#ffffff', emissiveMap: ds.b, envMapIntensity: .30 }); this.mats.push(sm); const sc = add(hy ? sp : g, new T.PlaneGeometry(DISP.w, DISP.h), sm); if (hy) sc.position.set(0, .012, .0052); else { sc.position.set(DISP.x, DISP.y, DISP.z); sc.rotation.x = DISP.rx; sc.scale.setScalar(DISP.k); sc.translateZ(-.0029); } sc.receiveShadow = false; ds.o.position.z = .0004; sc.add(ds.o);
     // retroviseurs : une seule image de l'arriere, decoupee
     this.rt = new T.WebGLRenderTarget(512, 128, { type: T.HalfFloatType, samples: q.msaa ? 2 : 0 }); this.rt.texture.minFilter = T.LinearFilter; this.rc = new T.PerspectiveCamera(17, 4, .3, 500); const gm = this.gm = new T.MeshBasicMaterial({ map: this.rt.texture, color: '#dfe6ea' }); this.mats.push(gm); 
     const glass = (w, h, u0, u1, v0, v1, r) => { const s = new T.ShapeGeometry(round([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r), 6), P = s.attributes.position, uv = s.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, u1 + (u0 - u1) * (P.getX(i) / w + .5), v0 + (v1 - v0) * (P.getY(i) / h + .5)); return s; };
@@ -219,21 +227,21 @@ export class Cockpit {
   }
   // volant, mains, bras, diodes : chaque image
   update(dt, c, cam) {
-    const tg = Math.sign(c.steer) * 1.75 * (Math.min(1, Math.abs(c.steer) / .5)) ** .72; this.st += (tg - this.st) * Math.min(1, dt ? dt * 20 : 0); const sh = this.sw; sh.rotation.z = -this.st;
+    const tg = Math.sign(c.steer) * this.F.turn * (Math.min(1, Math.abs(c.steer) / .5)) ** .72; this.st += (tg - this.st) * Math.min(1, dt ? dt * 20 : 0); const sh = this.sw; sh.rotation.z = -this.st;
     if (c.gear !== this.gear) { const u = c.gear > this.gear ? 1 : 0; this.gear = c.gear; this.sh[u] = 1; } for (const i of [0, 1]) { this.sh[i] = Math.max(0, this.sh[i] - dt * 4.2); const e = Math.sin(Math.min(1, this.sh[i] * 1.25) * Math.PI) * .9; this.pad[i].rotation.y = (i ? 1 : -1) * -.12 * e; this.hm[i].P.value = Math.max(0, e); }
     this.col.updateMatrix(); sh.updateMatrix(); this.M.multiplyMatrices(this.col.matrix, sh.matrix); for (const i of [0, 1]) this.limb(i);
     const g = this.o, U = this.U; g.updateWorldMatrix(true, false); U.uVC.value.copy(g.matrixWorld).invert(); const s = this.w.light.position, t = this.w.light.target.position; this.v.set(s.x - t.x, s.y - t.y, s.z - t.z).normalize(); U.uOff.value.copy(this.v).multiplyScalar(4); U.uSl.value.copy(this.v).transformDirection(U.uVC.value); U.uVC.value.multiply(cam.matrixWorld);
-    const nt = this.w.nt; U.uNi.value = nt; const r = cl((c.rpm - 3600) / 4000, 0, 1), fl = c.rpm > 7750; U.uRev.value = r * 1.02; U.uRf.value = fl && (performance.now() / 70 | 0) % 2 ? 1 : 0; this.sm.emissiveIntensity = .95 - .55 * nt; this.ds.m.color.setScalar(this.sm.emissiveIntensity); const k = .16 + 1.3 * nt; U.uScr.value.set(k * .75 + (fl ? .1 : r > .7 ? .25 : 0) * nt, k * .9, k + (U.uRf.value ? .8 * nt : 0));
+    const nt = this.w.nt; U.uNi.value = nt; const r = cl((c.rpm - 3600) / (CAR.rpmMax - 4300), 0, 1), fl = c.rpm > CAR.rpmMax * .934; U.uRev.value = r * 1.02; U.uRf.value = fl && (performance.now() / 70 | 0) % 2 ? 1 : 0; this.sm.emissiveIntensity = .95 - .55 * nt; this.ds.m.color.setScalar(this.sm.emissiveIntensity); const k = .16 + 1.3 * nt; U.uScr.value.set(k * .75 + (fl ? .1 : r > .7 ? .25 : 0) * nt, k * .9, k + (U.uRf.value ? .8 * nt : 0));
   }
   limb(i) {
-    const s = i ? 1 : -1, u = this.hand[i].geometry.userData, w = this.v.copy(u.wrist).applyMatrix4(this.M), W = this.W ||= V(0, 0, 0), S = this.S ||= V(0, 0, 0), E = this.E ||= V(0, 0, 0), D = this.D ||= V(0, 0, 0); W.copy(w); D.copy(u.dir).transformDirection(this.M); W.addScaledVector(D, -.012); S.set(s * .20, .86, .06); const a = .285, b = .27, L_ = Math.min(a + b - .004, W.distanceTo(S)), x = (b * b - a * a + L_ * L_) / (2 * L_), h = Math.sqrt(Math.max(0, b * b - x * x)); D.subVectors(S, W).normalize(); E.set(s * .55, -1, .15); E.addScaledVector(D, -E.dot(D)).normalize().multiplyScalar(h).addScaledVector(D, x).add(W);
+    const s = i ? 1 : -1, u = this.hand[i].geometry.userData, w = this.v.copy(u.wrist).applyMatrix4(this.M), W = this.W ||= V(0, 0, 0), S = this.S ||= V(0, 0, 0), E = this.E ||= V(0, 0, 0), D = this.D ||= V(0, 0, 0); W.copy(w); D.copy(u.dir).transformDirection(this.M); W.addScaledVector(D, -.012); S.set(s * this.F.sh[0], this.F.sh[1], this.F.sh[2]); const a = .285, b = .27, L_ = Math.min(a + b - .004, W.distanceTo(S)), x = (b * b - a * a + L_ * L_) / (2 * L_), h = Math.sqrt(Math.max(0, b * b - x * x)); D.subVectors(S, W).normalize(); E.set(s * .55, -1, .15); E.addScaledVector(D, -E.dot(D)).normalize().multiplyScalar(h).addScaledVector(D, x).add(W);
     const f = this.fore[i], r = this.arm[i]; f.position.copy(W); f.up.set(0, 1, 0); this.aim(f, E); r.position.copy(E); this.aim(r, S);
   }
   aim(o, p) { const m = this.am ||= new T.Matrix4(); m.lookAt(p, o.position, o.up); o.quaternion.setFromRotationMatrix(m); }
   screen(c, i, now) { this.ds.draw(c, i, now); }
   // image de l'arriere, dessinee apres l'image principale : les positions deja calculees sont reprises telles quelles
   mirror(R, scene, car, hide) {
-    const rc = this.rc, v = this.v; if (rc.coordinateSystem !== R.coordinateSystem) { rc.coordinateSystem = R.coordinateSystem; } car.updateWorldMatrix(true, false); rc.position.copy(v.set(-2.30, 1.18, 0).applyMatrix4(car.matrixWorld)); rc.up.set(0, 1, 0).transformDirection(car.matrixWorld); rc.lookAt(v.set(-40, .1, 0).applyMatrix4(car.matrixWorld)); rc.updateMatrixWorld();
+    const rc = this.rc, v = this.v; if (rc.coordinateSystem !== R.coordinateSystem) { rc.coordinateSystem = R.coordinateSystem; } car.updateWorldMatrix(true, false); rc.position.copy(v.set(...this.F.rc, 0).applyMatrix4(car.matrixWorld)); rc.up.set(0, 1, 0).transformDirection(car.matrixWorld); rc.lookAt(v.set(-40, .1, 0).applyMatrix4(car.matrixWorld)); rc.updateMatrixWorld();
     const was = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const tm = R.toneMapping, sa = R.shadowMap.autoUpdate, rt = R.getRenderTarget(); R.toneMapping = T.NoToneMapping; R.shadowMap.autoUpdate = false; const mu = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; R.setRenderTarget(this.rt); R.render(scene, rc); scene.matrixWorldAutoUpdate = mu; R.setRenderTarget(rt); R.toneMapping = tm; R.shadowMap.autoUpdate = sa; hide.forEach((o, i) => o.visible = was[i]);
   }
   dispose() { this.junk.forEach(g => g.dispose()); this.mats.forEach(m => m.dispose()); this.lab.dispose(); this.ds.dispose(); this.rt.dispose(); }

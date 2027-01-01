@@ -1,12 +1,28 @@
-// Dynamique d'une GT3 : modele a deux essieux, pneus a saturation, cercle de friction, appui aero.
+// Dynamique des voitures : modele a deux essieux, pneus a saturation, cercle de friction, appui aero.
 // Le joueur ET les 22 bots utilisent exactement cette fonction et ces memes constantes.
 export const G = 9.81;
-export const CAR = {
-  m: 1350, iz: 1950, a: 1.38, b: 1.27, L: 2.65, hcg: .43,
-  mu: 1.56, muF: .985, muR: 1.06, kl: 2.9, aeroF: .465, kd: .79, roll: 190,
-  power: 412000, pEff: .93, brakeEff: .93, brakeMax: 27500,
-  gears: [0, 26.5, 36.5, 47.5, 58.5, 69, 82], rpmMax: 8300, len: 4.6, wid: 2.0
+// Une fiche par categorie. Toute la partie lit CAR, qui recopie la fiche choisie : les voitures d'une course sont donc toujours identiques.
+export const CARS = {
+  gt3: {
+    cls: 'gt3', m: 1350, iz: 1950, a: 1.38, b: 1.27, L: 2.65, hcg: .43,
+    mu: 1.56, muF: .985, muR: 1.06, kl: 2.9, aeroF: .465, kd: .79, roll: 190,
+    power: 412000, pEff: .93, brakeEff: .93, brakeMax: 27500, fmax: 15500, hyb: 0, vhyb: 0, turn: 3.4,
+    gears: [0, 26.5, 36.5, 47.5, 58.5, 69, 82], rpmMax: 8300, vcap: 90, len: 4.6, wid: 2.0,
+    // reperes de la carrosserie : essieux et voies du modele, zone de l'aileron et de la lame, feux, cadrage de la livree, oeil du pilote
+    fa: 1.42, ra: -1.36, fz: .86, rz: .87, wx: -1.55, wy: 1.06, sx: 1.93, sy: .19, hx: 2.12, tx: -2.13, hy: .60, ty: .60, hz: .66, tz: .66, lx: -2.35, ll: 4.7, eye: .36
+  },
+  // Reglement FIA Hypercar : 1030 kg a vide, 500 kW, moteur electrique avant de 200 kW au-dessus de 190 km/h, sept rapports,
+  // empattement jusqu'a 3,15 m, moins de trainee et plus d'appui par kilo. Poids compte avec pilote et energie.
+  hyper: {
+    cls: 'hyper', m: 1150, iz: 1620, a: 1.60, b: 1.49, L: 3.09, hcg: .34,
+    mu: 1.68, muF: 1.03, muR: 1.07, kl: 3.45, aeroF: .475, kd: .565, roll: 170,
+    power: 500000, pEff: .93, brakeEff: .94, brakeMax: 38000, fmax: 15800, hyb: 200000, vhyb: 52.8, turn: 4.4,
+    gears: [0, 25, 34.5, 45, 56, 68, 81, 98], rpmMax: 8600, vcap: 104, len: 4.96, wid: 2.0,
+    fa: 1.60, ra: -1.49, fz: .835, rz: .83, wx: -1.965, wy: .865, sx: 2.01, sy: .225, hx: 2.40, tx: -2.44, hy: .47, ty: .585, hz: .80, tz: .78, lx: -2.45, ll: 5.05, eye: .21
+  }
 };
+export const CAR = { ...CARS.gt3 };
+export const setClass = k => { Object.assign(CAR, CARS[k] || CARS.gt3); return CAR.cls; };
 // adherence et trainee par surface : piste, vibreur, bitume de degagement, herbe, gravier
 const GRIP = [1, .97, .95, .5, .46], DRAG = [0, .1, .15, 1.7, 5.5];
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -39,7 +55,7 @@ export function step(c, trk, dt) {
   const g = CAR.gears; let gr = c.gear;
   if (c.shift > 0) c.shift -= dt;
   else if (!c.manual) {
-    if (gr < 6 && av > g[gr] * .985) { c.gear++; c.shift = .07; }
+    if (gr < g.length - 1 && av > g[gr] * .985) { c.gear++; c.shift = .07; }
     else if (gr > 1 && av < g[gr - 1] * .80) { c.gear--; c.shift = .05; }
   }
   gr = Math.max(1, c.gear);
@@ -47,7 +63,7 @@ export function step(c, trk, dt) {
   c.rpm += (rpmT - c.rpm) * Math.min(1, dt * 22);
   // moteur
   let Fx = 0; const rn = clamp(ratio, .12, 1.02), curve = rn > 1 ? 0 : rn > .62 ? 1 - .10 * ((rn - .84) / .22) ** 2 : rn / .62 * .985;
-  if (c.gear > 0 && c.shift <= 0) Fx = c.thr * Math.min(CAR.power * CAR.pEff * k.pw * curve / Math.max(av, 5), 15500);
+  if (c.gear > 0 && c.shift <= 0) Fx = c.thr * Math.min(CAR.power * CAR.pEff * k.pw * curve / Math.max(av, 5), CAR.fmax);
   if (c.gear < 0) Fx = -c.thr * 5000 * (c.vx > -9 ? 1 : 0);
   if (c.thr < .05 && c.gear > 0) Fx -= 900 * Math.min(1, av / 12);
   const bias = clamp(mf / (mf + mr) + .035, .5, .82); let bk = c.brk * CAR.brakeMax, Fxf = -bk * bias, Fxr = -bk * (1 - bias);
@@ -59,6 +75,8 @@ export function step(c, trk, dt) {
   c.tcs = 0; if (Fx > limT) { Fx = limT; c.tcs = 1; }
   const keepF = clamp(Math.abs(af) / PEAK, 0, 1), lf = mf * CAR.brakeEff * Math.sqrt(1 - .55 * keepF * keepF), lr = mr * CAR.brakeEff * Math.sqrt(1 - .97 * keep * keep);
   c.abs = 0; if (Math.abs(Fxf) > lf) { Fxf = Math.sign(Fxf) * lf; c.abs = 1; } if (Math.abs(Fxr) > lr) Fxr = Math.sign(Fxr) * lr;
+  // hypercar : au-dela de 190 km/h, une part de la meme puissance passe par le moteur electrique avant
+  if (CAR.hyb && Fx > 0 && av > CAR.vhyb) { const e = Math.min(Fx * .4, CAR.hyb * k.pw / av, mf * .5) * Math.min(1, (av - CAR.vhyb) / 3); Fxf += e; Fx -= e; }
   Fxr = clamp(Fxr + Fx, -mr, mr);
   // pneus
   const Fyf = mf * Math.sqrt(Math.max(.05, 1 - (Fxf / mf) ** 2)) * pac(af), Fyr = mr * Math.sqrt(Math.max(.05, 1 - (Fxr / mr) ** 2)) * pac(ar);
@@ -86,7 +104,7 @@ export function step(c, trk, dt) {
 const note = (c, lx, ly, v, w) => { if (v > .5) (c.imp ||= []).push(lx, ly, v, w); };
 function walls(c, trk) {
   c.wallHit *= .94; const P = trk.pit, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
-  const ext = (nx, nz) => { const ln = Math.abs(cy * nx + sy * nz); return ln * 2.2 + Math.sqrt(1 - Math.min(1, ln * ln)) * .98; };
+  const ext = (nx, nz) => { const ln = Math.abs(cy * nx + sy * nz); return ln * (CAR.len / 2 - .1) + Math.sqrt(1 - Math.min(1, ln * ln)) * .98; };
   if (P && c.inPit) { // muret et facade des stands
     const u = Math.min(P.n - 1, Math.max(0, c.pu)), k = Math.round(u), nx = P.lerp(P.nx, u), nz = P.lerp(P.nz, u), side = c.pe > (P.lerp(P.hr, u) - P.hl) / 2 ? 1 : -1; if (!P.W[k * 2 + (side > 0 ? 1 : 0)]) return;
     const pen = side * c.pe + ext(nx, nz) - (side > 0 ? P.lerp(P.hr, u) - .12 : P.hl); if (pen > 0) { c.pe -= side * pen; bounce(c, nx, nz, side, pen, P.tx[k], P.tz[k], cy, sy); } return;
@@ -113,7 +131,7 @@ function bounce(c, nx, nz, side, pen, tx, tz, cy, sy) {
 
 // contact entre deux voitures (boites orientees)
 export function collide(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 25) return 0;
+  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > CAR.len * CAR.len + 4) return 0;
   const hl = CAR.len / 2, hw = CAR.wid / 2, ca = Math.cos(a.yaw), sa = Math.sin(a.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw);
   let best = 1e9, nx = 0, nz = 0;
   for (const [ux, uz] of [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]]) {

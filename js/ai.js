@@ -55,7 +55,7 @@ export class Brain {
     const Ld = clamp(4.2 + v * .34, 6, 32), u = c.i + c.f + Ld / ds, j = trk.w(Math.floor(u)), f = u - Math.floor(u);
     let td = D.wide ? trk.lerp(this.base, j, f) + D.off : this.lim(j, trk.lerp(this.base, j, f) + D.off + wob, L.margin * (Math.abs(D.off) > .5 ? 1 : .8));
     if (D.lo !== undefined) td = this.lim(j, clamp(td, D.lo, Math.max(D.lo, D.hi)), .5);
-    if (D.near) for (const o of D.near) { if (D.rage?.act && o === D.rage.o) continue; const g = o.s - c.s, dl = o.d - c.d; if (g > -5.4 && g < 5.8 && Math.abs(dl) < 3.4) { const lim = o.d - Math.sign(dl) * 2.5; td = this.lim(j, dl > 0 ? Math.min(td, lim) : Math.max(td, lim), .35); } } // roue contre roue : garder l'intervalle
+    if (D.near) for (const o of D.near) { if (D.rage?.act && o === D.rage.o) continue; const g = o.s - c.s, dl = o.d - c.d; const ll = CAR.len - 4.6; if (g > -5.4 - ll && g < 5.8 + ll && Math.abs(dl) < 3.4) { const lim = o.d - Math.sign(dl) * 2.5; td = this.lim(j, dl > 0 ? Math.min(td, lim) : Math.max(td, lim), .35); } } // roue contre roue : garder l'intervalle
     const px = trk.lerp(trk.x, j, f) + trk.lerp(trk.nx, j, f) * td, pz = trk.lerp(trk.z, j, f) + trk.lerp(trk.nz, j, f) * td;
     const dx = px - c.x, dz = pz - c.z, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), lx = cy * dx + sy * dz, ly = -sy * dx + cy * dz, D2 = lx * lx + ly * ly;
     const kd = 2 * ly / Math.max(9, D2), rdes = clamp(kd * v, -2, 2), beta = v > 6 ? Math.atan2(c.vy, v) : 0;
@@ -65,7 +65,7 @@ export class Brain {
     let st = Math.atan(kk * CAR.L) + xe * .011 * clamp(1.6 - c.slipR, 0, 1) + .16 * (rdes - c.r) * clamp(v / 15, .3, 1) + (v > 6 ? clamp(rdes * v / (CAR.mu * (G + CAR.kl * v * v / CAR.m)), -1, 1) * .035 : 0) + beta * .25;
     const sm = .52; const aMax = Math.atan2(c.vy + CAR.a * c.r, Math.max(v, 3));
     st = clamp(st, aMax - PEAK * 1.05 - (v < 8 ? .4 : 0), aMax + PEAK * 1.05 + (v < 8 ? .4 : 0)); st = clamp(st, -sm, sm);
-    const sr = 3.2 * (1 - .8 * Math.min(1, c.loose)); c.steer += clamp(st - c.steer, -sr * dt, sr * dt); // surpris par un choc, le pilote corrige trop tard
+    const sr = CAR.turn * .94 * (1 - .8 * Math.min(1, c.loose)); c.steer += clamp(st - c.steer, -sr * dt, sr * dt); // surpris par un choc, le pilote corrige trop tard
     // vitesse cible au point ou la voiture sera dans un instant
     const la = v * .06 + 1, q = c.i + c.f + la / ds, a = trk.w(Math.floor(q)), af = q - Math.floor(q);
     const dev = clamp((Math.abs(c.d - trk.lerp(this.base, i, c.f)) - 1.5) / 2.2, 0, 1);
@@ -98,7 +98,7 @@ export class Brain {
   // Decision, dix fois par seconde. Principe : la ligne ideale par defaut, un seul mouvement a la fois, tenu jusqu'au bout.
   plan(D, cars, time) {
     const c = D.car, trk = this.trk, L = this.L, v = Math.max(6, c.vx), i = c.i, len = trk.length, base = this.base[i];
-    const mR = trk.wr[i] - L.margin, mL = -(trk.wl[i] - L.margin); D.vT = 0; D.quick = false; D.lo = D.hi = undefined;
+    const ll = CAR.len - 4.6, mR = trk.wr[i] - L.margin, mL = -(trk.wl[i] - L.margin); D.vT = 0; D.quick = false; D.lo = D.hi = undefined;
     if (D.commit > 0) D.commit -= .1; if (D.hold > 0) D.hold -= .1; if (D.fight > 0) D.fight -= .1;
     const E = c.lap < 0 ? 1 : c.lap === 0 && c.laps === 0 ? clamp(1.3 - c.s / 3400, 0, 1) : 0, sm = 2.75 + .25 * E; // depart : chacun laisse plus de place
     const near = [];
@@ -117,21 +117,21 @@ export class Brain {
     if (!near.length) { D.tgt = 0; D.side.clear(); D.def = null; return; }
     // cote a cote : chacun garde sa moitie de piste, dans les virages comme en ligne droite, sans jamais lever le pied
     let lo = mL, hi = mR, duel = 0; for (const [g, o] of near) {
-      const was = D.side.has(o), dl = o.d - c.d; if (Math.abs(g) > (was ? 6.6 : 5.2) || Math.abs(dl) < 1.2 && Math.abs(g) > 4.3) { D.side.delete(o); continue; } D.side.add(o); duel = 1; const p = o.d + clamp(o.vy, -1.5, 1.5) * .25;
+      const was = D.side.has(o), dl = o.d - c.d; if (Math.abs(g) > (was ? 6.6 : 5.2) + ll || Math.abs(dl) < 1.2 && Math.abs(g) > 4.3 + ll) { D.side.delete(o); continue; } D.side.add(o); duel = 1; const p = o.d + clamp(o.vy, -1.5, 1.5) * .25;
       if (dl > 0) hi = Math.min(hi, p - sm, mR - 2.55); else lo = Math.max(lo, p + sm, mL + 2.55);
     }
     for (const o of D.side) if (!near.some(n => n[1] === o)) D.side.delete(o);
     if (duel) { D.fight = Math.max(D.fight, 3); if (lo > hi) { const m = (lo + hi) / 2; lo = clamp(m, mL, mR); hi = lo; } D.lo = lo; D.hi = hi; D.quick = c.d < lo - .5 || c.d > hi + .5; }
-    const ahead = near.filter(n => n[0] > 4.3 && !D.side.has(n[1])), bi = this.brakeIn[i], ins = this.inside[i], K = Math.abs(this.main.K[i]), straight = K < .004;
+    const ahead = near.filter(n => n[0] > 4.3 + ll && !D.side.has(n[1])), bi = this.brakeIn[i], ins = this.inside[i], K = Math.abs(this.main.K[i]), straight = K < .004;
     const riv = D.rival?.o, att = Math.min(1, L.attack + (riv ? .4 : 0)) * (1 - .55 * E), cur = clamp(base + D.tgt, lo, hi), tb = bi / v;
     // la voiture qui gene vraiment
     let front = null, fg = 1e9; for (const [g, o] of ahead) if (g < fg && Math.abs(o.d - c.d) < 3.2 || g < fg && c.vx - o.vx > 8 && Math.abs(o.d - base) < 2.6 && g < 90) { front = o; fg = g; }
-    const gap = fg - 4.7, cl = front ? c.vx - front.vx : 0, out = 4.5 + Math.max(0, cl) * 2.4 + 3 * E, cost = d => {
+    const gap = fg - 4.7 - ll, cl = front ? c.vx - front.vx : 0, out = 4.5 + Math.max(0, cl) * 2.4 + 3 * E, cost = d => {
       let q = Math.abs(d - base) * .34; if (!straight || bi < 60) q += Math.abs(d - base) * .22;
       for (const [g, o] of near) {
         if (D.side.has(o)) continue; const od = o.d + clamp(o.vy, -2, 2) * .3, lat = Math.abs(od - d);
-        if (Math.abs(g) < 5.2) { if (lat < sm) q += 6 + (sm - lat) * 4; }
-        else if (g > 0) { const kl = c.vx - o.vx, G = g - 4.7, stop = kl > 6 ? kl * 4.5 + 12 : out; if (G < stop && lat < sm) q += (sm - lat) * (kl > 6 ? 3 : .5 + 1.9 * att) * clamp(1.35 - G / stop, 0, 1); }
+        if (Math.abs(g) < 5.2 + ll) { if (lat < sm) q += 6 + (sm - lat) * 4; }
+        else if (g > 0) { const kl = c.vx - o.vx, G = g - 4.7 - ll, stop = kl > 6 ? kl * 4.5 + 12 : out; if (G < stop && lat < sm) q += (sm - lat) * (kl > 6 ? 3 : .5 + 1.9 * att) * clamp(1.35 - G / stop, 0, 1); }
         else if (g > -11 && o.vx > c.vx - 1 && lat < 2.2 && Math.abs(d - c.d) > 1) q += (2.2 - lat) * 1.2; // on ne coupe pas la route de celui qui arrive
       }
       // aspiration : rester dans le sillage tant que la place n'est pas a portee
@@ -148,13 +148,13 @@ export class Brain {
     if (front && cl > 9 && gap < cl * 1.6) D.quick = true;
     // defense : un seul changement de ligne par ligne droite, vers l'interieur, avant le freinage, puis on tient
     const z = this.zone[i]; if (D.def && (D.def.z !== z || bi < 10)) D.def = null;
-    if (!D.def && D.defZ !== z && L.defend > 0 && !duel && !front && straight && bi > 110 && bi < 260) for (const [g, o] of near) if (g < -5.2 && g > -15 && o.vx > c.vx - 1 && Math.abs(o.d - c.d) < 4) { D.defZ = z; if (Math.sin(D.ph * 37 + z) * .5 + .5 < L.defend && !(o.d * ins > c.d * ins + 1.6 && g > -8)) D.def = { z, d: clamp(ins * Math.min(trk.wr[i], trk.wl[i]) * .5, mL, mR) }; break; }
+    if (!D.def && D.defZ !== z && L.defend > 0 && !duel && !front && straight && bi > 110 && bi < 260) for (const [g, o] of near) if (g < -5.2 - ll && g > -15 && o.vx > c.vx - 1 && Math.abs(o.d - c.d) < 4) { D.defZ = z; if (Math.sin(D.ph * 37 + z) * .5 + .5 < L.defend && !(o.d * ins > c.d * ins + 1.6 && g > -8)) D.def = { z, d: clamp(ins * Math.min(trk.wr[i], trk.wl[i]) * .5, mL, mR) }; break; }
     if (D.def && !front && !duel) bd = D.def.d * ins > base * ins ? D.def.d : base;
     if (front && Math.abs(bd - front.d) > 2.2 && gap < 12) D.commit = 1.2;
     D.tgt = bd - base;
     // suivi : ne pas percuter la voiture de devant ; jamais applique a une voiture qui roule a cote
     for (const [g, o] of ahead) {
-      const lat = Math.abs(o.d - c.d), gp = g - 4.7, sl = c.vx - o.vx > 8; if (lat > (sl ? 3.0 : c.vx > o.vx + .5 ? 2.35 : 2.1) && (g < 7 || Math.abs(o.d - clamp(base + D.tgt, mL, mR)) > 2.2) || lat > 4.5) continue;
+      const lat = Math.abs(o.d - c.d), gp = g - 4.7 - ll, sl = c.vx - o.vx > 8; if (lat > (sl ? 3.0 : c.vx > o.vx + .5 ? 2.35 : 2.1) && (g < 7 || Math.abs(o.d - clamp(base + D.tgt, mL, mR)) > 2.2) || lat > 4.5) continue;
       const sg = L.gap * (.25 + v * .010) * (1 + .5 * E) * (1 - (bi > 90 && straight ? .45 : .1) * att) + (o.surf >= 3 || o.loose > .3 ? 4 : 0), lim = o.vx + (gp - sg) * (gp > sg ? .9 : 1.6) + (gp > 1.5 ? 1.4 * att : 0), slow = o.vx < this.main.lim[o.i] * .7 && o.vx < 45 || o.surf >= 3 || o.loose > .3, lim2 = o.brk > .15 || slow ? Math.sqrt(Math.max(0, o.vx * o.vx + 2 * (slow ? 14 : 19) * Math.max(0, gp - (slow ? 2 : .8)))) : o.vx + Math.sqrt((bi > 90 && straight ? 14 : 5) * Math.max(0, gp - .8)), w = Math.max(2, Math.min(Math.max(lim, o.vx - 3), lim2)); D.vT = D.vT ? Math.min(D.vT, w) : w;
     }
   }

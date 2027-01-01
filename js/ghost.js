@@ -37,7 +37,7 @@ export class Ghost {
   constructor(world, g) {
     this.w = world; this.trk = world.trk; this.r = unpack(g, world.trk); const K = this.K = loadKit(), li = LIVERIES[g.car] || LIVERIES[0], S = K.sh[li[4]], o = this.o = new T.Group(), A = this.A = { value: 0 }, B = this.B = { value: 0 }, zero = { value: 0 }, C = this.C = { value: new T.Color() }; this.m = [mat(C, A, zero, true), mat(C, A, B, false), mat(C, A, zero, false)];
     const add = (q, geo, body) => { for (const k of [0, 1]) { const m = new T.Mesh(geo, this.m[k ? body ? 1 : 2 : 0]); m.renderOrder = 6 + k; m.userData.dyn = true; q.add(m); } }; o.userData.dyn = true; o.rotation.order = 'YZX'; add(o, S.body[1], true); add(o, S.glass[1], false);
-    this.wh = [[K.FA, .86], [K.FA, -.86], [K.RA, .87], [K.RA, -.87]].map(([a, b]) => { const p = new T.Group(), q = new T.Group(); p.userData.dyn = q.userData.dyn = true; p.position.set(a, K.WR, b); p.rotation.order = 'YXZ'; p.add(q); add(q, K.wheel[1], false); o.add(p); return { p, q, a, b }; });
+    this.wh = [[K.FA, CAR.fz], [K.FA, -CAR.fz], [K.RA, CAR.rz], [K.RA, -CAR.rz]].map(([a, b]) => { const p = new T.Group(), q = new T.Group(); p.userData.dyn = q.userData.dyn = true; p.position.set(a, K.WR, b); p.rotation.order = 'YXZ'; p.add(q); add(q, K.wheel[1], false); o.add(p); return { p, q, a, b }; });
     o.visible = false; world.scene.add(o); this.p = {}; this.g = { i: 0, f: 0, d: 0 }; this.spin = 0; this.k = -1; this.on = true;
   }
   gap(c) { return c.lap < 0 || c.fin ? null : c.lapT - timeAt(this.r, c.s); }

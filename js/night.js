@@ -1,5 +1,6 @@
 // Conduite de nuit : lampadaires par zones (carte de lumiere au sol) et phares des voitures. Le ciel est dans sky.js.
 import * as T from '../vendor/three.module.js';
+import { CAR } from './physics.js';
 // zones eclairees, en metres depuis la ligne ; tout le reste n'a que les phares
 const ZONES = {
   spa: [[-560, 640], [2280, 2780], [3780, 4060], [5060, 5380]],
@@ -54,7 +55,7 @@ export class Night {
   update(cars, cam, H) {
     if (this.pts) this.pts.material.uniforms.uH.value = H; const HL = this.hl; if (HL < .01) { for (const v of this.U.uHP.value) v.w = 0; return; }
     const P = this.U.uHP.value, D = this.U.uHD.value, cx = cam.position.x, cz = cam.position.z, f = cam.getWorldDirection(this.v), q = []; for (const c of cars) { if (c.rx === undefined) continue; const dx = c.rx - cx, dz = c.rz - cz, d = Math.hypot(dx, dz), a = dx * f.x + dz * f.z; if (c.id && (d > 260 || (a < -90))) continue; q.push([c.id ? d + (a < -12 ? 40 : 0) : -1, c]); }
-    q.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NH; i++) { const c = q[i]?.[1]; if (!c) { P[i].w = 0; continue; } const y = c.ryaw, cy = Math.cos(y), sy = Math.sin(y), vp = Math.sin(c.vp || 0); P[i].set(c.rx + cy * 2.15, c.visY + .66, c.rz + sy * 2.15, (c.id ? 3.2 : 6.2) * HL); D[i].set(cy, vp - .028, sy, 0).multiplyScalar(1 / Math.hypot(1, vp - .028)); }
+    q.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NH; i++) { const c = q[i]?.[1]; if (!c) { P[i].w = 0; continue; } const y = c.ryaw, cy = Math.cos(y), sy = Math.sin(y), vp = Math.sin(c.vp || 0); P[i].set(c.rx + cy * CAR.hx, c.visY + CAR.hy + .06, c.rz + sy * CAR.hx, (c.id ? 3.2 : 6.2) * HL); D[i].set(cy, vp - .028, sy, 0).multiplyScalar(1 / Math.hypot(1, vp - .028)); }
   }
   dispose() { this.tx?.dispose(); }
 }

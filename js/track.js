@@ -163,7 +163,7 @@ export class Track {
   pathSpeed(i0, h, K0, o, n, use, out) {
     const m = CAR.m, mu = CAR.mu * use * .955, st = h * this.ds, s2 = st * st;
     for (let k = n - 1; k >= 0; k--) {
-      const i = this.w(i0 + k * h), k0 = K0[i], e = Math.max(1, Math.min(k, n - 2)), q = k0 / Math.max(.5, 1 - k0 * o[k]) + (o[e + 1] - 2 * o[e] + o[e - 1]) / s2, a = Math.abs(q), cb = Math.max(0, this.cam[i] * Math.sign(q)), den = a - mu * (CAR.kl / m + this.vcurv[i]); let v = den > 1e-5 ? Math.min(90, Math.sqrt((mu + cb) * G / den)) : 90;
+      const i = this.w(i0 + k * h), k0 = K0[i], e = Math.max(1, Math.min(k, n - 2)), q = k0 / Math.max(.5, 1 - k0 * o[k]) + (o[e + 1] - 2 * o[e] + o[e - 1]) / s2, a = Math.abs(q), cb = Math.max(0, this.cam[i] * Math.sign(q)), den = a - mu * (CAR.kl / m + this.vcurv[i]); let v = den > 1e-5 ? Math.min(CAR.vcap, Math.sqrt((mu + cb) * G / den)) : CAR.vcap;
       if (k < n - 1) { const V = out[k + 1], c = CAR.mu * use * Math.max(3, G + V * V * (CAR.kl / m + this.vcurv[i])), ay = Math.min(c, Math.max(0, V * V * a - G * cb)), ax = Math.sqrt(1 - (ay / c) ** 2) * c * .86 + CAR.kd * V * V / m + G * this.slope[i]; v = Math.min(v, Math.sqrt(V * V + 2 * Math.max(.5, ax) * st)); }
       out[k] = v;
     }
@@ -173,7 +173,7 @@ export class Track {
     for (let i = 0; i < N; i++) {
       const j = w(i + 1); ds[i] = Math.hypot(this.x[j] + this.nx[j] * off[j] - this.x[i] - this.nx[i] * off[i], this.z[j] + this.nz[j] * off[j] - this.z[i] - this.nz[i] * off[i]);
       const k = Math.abs(K[i]), mu = CAR.mu * use * .955, cb = Math.max(0, this.cam[i] * Math.sign(K[i])), den = k - mu * (CAR.kl / m + this.vcurv[i]);
-      v[i] = den > 1e-5 ? Math.min(90, Math.sqrt((mu + cb) * G / den)) : 90;
+      v[i] = den > 1e-5 ? Math.min(CAR.vcap, Math.sqrt((mu + cb) * G / den)) : CAR.vcap;
     }
     const cap = (V, i) => CAR.mu * use * Math.max(3, G + V * V * (CAR.kl / m + this.vcurv[i]));
     for (let p = 0; p < 2; p++) for (let q = N - 1; q >= 0; q--) {

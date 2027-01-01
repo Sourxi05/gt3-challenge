@@ -37,7 +37,7 @@ export class Input {
     this.th += clamp(this.a - this.th, -9 * dt, 5.5 * dt); this.br += clamp(this.b - this.br, -10 * dt, 6 * dt); let thr = this.th, brk = this.br;
     const cap = CAR.mu * (G + CAR.kl * v * v / CAR.m), as = c.assist, lim = Math.min(.50, Math.atan(CAR.L * cap / Math.max(20, v * v)) + PEAK * (.80 + .35 * (1 - as)));
     const beta = v > 6 ? Math.atan2(c.vy, v) : 0; let st = this.st * lim + beta * (.35 + .55 * as) * (Math.abs(c.slipR) > .5 ? 1 : .3);
-    const f0 = Math.atan2(c.vy + CAR.a * c.r, Math.max(v, 3)), mx = PEAK * (1.02 + .5 * (1 - as)) + (v < 10 ? .35 : 0); st = clamp(clamp(st, f0 - mx, f0 + mx), -.52, .52); c.steer += clamp(st - c.steer, -3.4 * dt, 3.4 * dt);
+    const f0 = Math.atan2(c.vy + CAR.a * c.r, Math.max(v, 3)), mx = PEAK * (1.02 + .5 * (1 - as)) + (v < 10 ? .35 : 0); st = clamp(clamp(st, f0 - mx, f0 + mx), -.52, .52); c.steer += clamp(st - c.steer, -CAR.turn * dt, CAR.turn * dt);
     // marche arriere : frein maintenu a l'arret
     if (go) { if (c.gear > 0 && v < .4 && this.b > .5 && this.a < .5) { this.revT = (this.revT || 0) + dt; if (this.revT > .35) c.gear = -1; } else if (c.gear > 0) this.revT = 0; if (c.gear < 0) { if (this.a > .3 && this.b < .5) { if (c.vx > -.6) { c.gear = 1; } else { brk = 1; thr = 0; } } else { thr = this.br; brk = 0; } } }
     c.thr = thr; c.brk = brk;
