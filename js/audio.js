@@ -1,6 +1,15 @@
-// Son : V12 de synthese, adversaires proches, pneus, vent, bips, musique, feux d'artifice.
+// Son : V12 de synthese (GT3), V8 enregistre (hypercar), adversaires proches, pneus, vent, bips, musique, feux d'artifice.
 import { v12, RPMS } from './v12.js';
 import { CAR } from './physics.js';
+// hypercar : boucles tirees de vrais enregistrements de V8 (tools/son-hyper.py), 16 bits a 32 kHz, [tours par minute, nombre d'echantillons]
+const V8 = [[1700, 31624], [2900, 31779], [4400, 31418], [6100, 31475], [7900, 27220]], V8SR = 32000; let v8 = null, v8w = null;
+const loadV8 = () => v8w ||= fetch('data/moteur-hyper.bin').then(r => { if (!r.ok) throw new Error('moteur ' + r.status); return r.arrayBuffer(); }).then(b => {
+  const d = new DataView(b); let o = 0; v8 = V8.map(([rpm, n]) => {
+    const on = new Float32Array(n), off = new Float32Array(n); for (let i = 0; i < n; i++) on[i] = d.getInt16((o + i) * 2, true) / 32768; o += n;
+    // pied leve : meme moteur, papillon ferme, donc sourd et plus grave ; filtre deux fois pour rester en boucle parfaite
+    const k = 1 - Math.exp(-2 * Math.PI * (480 + rpm * .07) / V8SR); let a = 0, c = 0, e = 0; for (let q = 0; q < 2; q++) for (let i = 0; i < n; i++) { a += (on[i] - a) * k; c += (a - c) * k; off[i] = c + .06 * on[i]; } for (let i = 0; i < n; i++) e += off[i] * off[i]; e = .30 / Math.sqrt(e / n); for (let i = 0; i < n; i++) off[i] *= e; return { rpm, l: [on, off] };
+  });
+}).catch(e => { v8w = null; console.warn('moteur', e); });
 const TAU = Math.PI / 2;
 const COURSE = ['envol', 'maree', 'zenith']; // trois musiques de course jouees a la suite, la premiere change a chaque course
 export class Sound {
@@ -16,10 +25,9 @@ export class Sound {
   // moteurs de la categorie en cours ; refaits quand on passe de la GT3 a l'hypercar
   engines() {
     const ac = this.ac, hy = this.cls === 'hyper'; if (this.me) for (const e of [this.me, ...this.op]) { e.L.flat().forEach(o => { try { o.s.stop(); } catch { } o.s.disconnect(); o.h.disconnect(); }); e.f.disconnect(); e.g.disconnect(); e.p.disconnect(); }
-    this.bank = RPMS.map(r => [1, 0].map(l => { const v = v12(ac.sampleRate, r, l, hy ? 8 : 12), b = ac.createBuffer(1, v.d.length, ac.sampleRate); b.getChannelData(0).set(v.d); return { b, rpm: v.rpm }; }));
+    if (hy && !v8) loadV8().then(() => { if (v8 && this.cls === 'hyper') this.engines(); });
+    this.bank = hy && v8 ? v8.map(v => v.l.map(d => { const b = ac.createBuffer(1, d.length, V8SR); b.getChannelData(0).set(d); return { b, rpm: v.rpm }; })) : RPMS.map(r => [1, 0].map(l => { const v = v12(ac.sampleRate, r, l, hy ? 8 : 12), b = ac.createBuffer(1, v.d.length, ac.sampleRate); b.getChannelData(0).set(v.d); return { b, rpm: v.rpm }; }));
     this.me = this.engine([0, 1, 2, 3, 4], true); this.op = [this.engine([1, 3]), this.engine([1, 3]), this.engine([1, 3])];
-    // hypercar : sifflement du moteur electrique, qui monte avec la vitesse
-    if (hy && !this.el) { const o = this.el = ac.createOscillator(), o2 = this.el2 = ac.createOscillator(), g = this.elg = ac.createGain(), h = ac.createGain(); o.type = 'sine'; o2.type = 'triangle'; h.gain.value = .22; g.gain.value = 0; o.connect(g); o2.connect(h); h.connect(g); g.connect(this.out); o.start(); o2.start(); } if (!hy && this.elg) this.elg.gain.value = 0;
   }
   setClass(c) { if (c === this.cls) return; this.cls = c; if (this.ac) this.engines(); }
   // un moteur : une boucle par regime de reference, en charge et pied leve
@@ -40,7 +48,7 @@ export class Sound {
     // debut du freinage : la soupape de turbo souffle en « tou-tou-tou », puis l'echappement mitraille en cadence avec le regime
     if (slowG && c.brk > .5 && v > 26 && !this.fl) { this.fl = 1; this.flutter(Math.min(1, v / 60)); } if (!slowG && thr > .5) this.fl = 0;
     if (slowG && c.rpm > 3000 && c.brk > .3) { this.rt = (this.rt ?? .12) - dtA; if (this.rt <= 0) { this.rt = (.05 + 260 / c.rpm) * (Math.random() < .22 ? 2.4 : .85 + Math.random() * .4); this.brap(1, .34 + Math.random() * .34); } } else this.rt = .12; const bl = Math.sin(Math.min(1, this.blip) * Math.PI) ** .7 || 0;
-    this.eng(this.me, c.rpm * (1 + .24 * bl), Math.max(thr, bl), .62, 0, 1, this.dec); this.set(this.whine.frequency, 120 + v * 21 + c.rpm * .06, .03); this.set(this.whf.frequency, 300 + v * 34, .03); this.set(this.whg.gain, this.dec * Math.min(1, v / 40) * .10, .05); if (this.cls === 'hyper' && this.elg) { const w = 340 + v * 31; this.set(this.el.frequency, w, .03); this.set(this.el2.frequency, w * 2.01, .03); this.set(this.elg.gain, Math.min(1, v / 30) * (v > CAR.vhyb && thr > .5 ? .030 : c.brk > .1 ? .026 : .009), .09); } this.set(this.growl.b.frequency, 70 + c.rpm * .028, .04); this.set(this.growl.g.gain, this.dec * Math.min(1, c.rpm / 6500) * .26, .05); if (this.lt > .7 && thr < .15 && c.rpm > 5200 && c.shift <= 0) this.pops(2 + Math.random() * 4 | 0); this.lt = this.lt === undefined ? thr : this.lt + (thr - this.lt) * .35;
+    this.eng(this.me, c.rpm * (1 + .24 * bl), Math.max(thr, bl), .62, 0, 1, this.dec); this.set(this.whine.frequency, 120 + v * 21 + c.rpm * .06, .03); this.set(this.whf.frequency, 300 + v * 34, .03); this.set(this.whg.gain, this.dec * Math.min(1, v / 40) * (this.cls === 'hyper' ? .035 : .10), .05); this.set(this.growl.b.frequency, 70 + c.rpm * .028, .04); this.set(this.growl.g.gain, this.dec * Math.min(1, c.rpm / 6500) * .26, .05); if (this.lt > .7 && thr < .15 && c.rpm > 5200 && c.shift <= 0) this.pops(2 + Math.random() * 4 | 0); this.lt = this.lt === undefined ? thr : this.lt + (thr - this.lt) * .35;
     const near = cars.filter(o => o !== c).map(o => [Math.hypot(o.x - c.x, o.z - c.z), o]).sort((a, b) => a[0] - b[0]).slice(0, 3); const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
     this.op.forEach((e, i) => { const q = near[i]; if (!q || q[0] > 110) { this.set(e.g.gain, 0); return; } const [d, o] = q, dx = o.x - c.x, dz = o.z - c.z, rx = -sy * dx + cy * dz, rel = ((Math.cos(o.yaw) * o.vx - cy * c.vx) * dx + (Math.sin(o.yaw) * o.vx - sy * c.vx) * dz) / Math.max(1, d); this.eng(e, o.rpm * (.96 + (o.id % 7) * .013), o.thr, .40 / (1 + (d / 9) ** 1.5), Math.max(-1, Math.min(1, rx / 9)), 340 / (340 + rel), o.brk > .15 ? .8 : 0); });
     const sl = Math.max(0, Math.min(1, (c.slip - .85) * 1.4)) * Math.min(1, v / 14) * (c.surf <= 2 ? 1 : 0); this.set(this.sq.g.gain, sl * .20); this.set(this.sq2.g.gain, sl * .07); this.set(this.sq.b.frequency, 950 + v * 6); this.set(this.wind.g.gain, Math.min(.20, v * v / 28000) * (1 - .55 * (c.draft || 0))); this.set(this.wind.b.frequency, 350 + v * 11);

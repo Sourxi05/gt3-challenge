@@ -1,5 +1,6 @@
 // Dynamique des voitures : modele a deux essieux, pneus a saturation, cercle de friction, appui aero.
 // Le joueur ET les 22 bots utilisent exactement cette fonction et ces memes constantes.
+import { fly, jump, clear } from './envol.js';
 export const G = 9.81;
 // Une fiche par categorie. Toute la partie lit CAR, qui recopie la fiche choisie : les voitures d'une course sont donc toujours identiques.
 export const CARS = {
@@ -39,6 +40,7 @@ export function makeCar(id) {
 
 // steer : angle de roue (rad), thr et brk : 0..1
 export function step(c, trk, dt) {
+  if (c.fly) return fly(c, trk, dt); // en l'air ou sur le toit : js/envol.js
   const m = CAR.m, k = c.k, i = c.i, f = c.f, v = Math.hypot(c.vx, c.vy), av = Math.abs(c.vx);
   const slopeT = c.inPit ? 0 : trk.lerp(trk.slope, i, f), tx = trk.tx[i], tz = trk.tz[i], cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
   const al = cy * tx + sy * tz;
@@ -101,8 +103,8 @@ export function step(c, trk, dt) {
 }
 
 // note un choc (position dans le repere de la voiture, vitesse d'impact) pour le calcul des degats
-const note = (c, lx, ly, v, w) => { if (v > .5) (c.imp ||= []).push(lx, ly, v, w); };
-function walls(c, trk) {
+export const note = (c, lx, ly, v, w) => { if (v > .5) (c.imp ||= []).push(lx, ly, v, w); };
+export function walls(c, trk) {
   c.wallHit *= .94; const P = trk.pit, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
   const ext = (nx, nz) => { const ln = Math.abs(cy * nx + sy * nz); return ln * (CAR.len / 2 - .1) + Math.sqrt(1 - Math.min(1, ln * ln)) * .98; };
   if (P && c.inPit) { // muret et facade des stands
@@ -131,7 +133,7 @@ function bounce(c, nx, nz, side, pen, tx, tz, cy, sy) {
 
 // contact entre deux voitures (boites orientees)
 export function collide(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > CAR.len * CAR.len + 4) return 0;
+  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > CAR.len * CAR.len + 4 || (a.fly || b.fly) && clear(a, b)) return 0;
   const hl = CAR.len / 2, hw = CAR.wid / 2, ca = Math.cos(a.yaw), sa = Math.sin(a.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw);
   let best = 1e9, nx = 0, nz = 0;
   for (const [ux, uz] of [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]]) {
@@ -153,5 +155,6 @@ export function collide(a, b) {
     const X = wx + k * Px / CAR.m, Z = wz + k * Pz / CAR.m, dr = k * (rx * Pz - rz * Px) / CAR.iz, v = Math.hypot(X, Z); o.vx = co * X + so * Z; o.vy = -so * X + co * Z; o.r = clamp(o.r + dr, -3.2, 3.2);
     o.loose = Math.max(o.loose, clamp((Math.abs(dr) - .42) * 1.7, 0, 1.25) * clamp((v - 16) / 24, 0, 1)); o.hit = Math.max(o.hit, -vn); note(o, co * rx + so * rz, -so * rx + co * rz, -vn, 0);
   }
+  jump(a, b, -vn, Math.abs(vt), [ca * rax + sa * raz, -sa * rax + ca * raz], [cb * rbx + sb * rbz, -sb * rbx + cb * rbz]);
   return -vn;
 }
