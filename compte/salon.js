@@ -36,9 +36,12 @@ class Lien {
   }
   ouvrirReponse(id) { const g = this.glaces || []; this.ouvrir(); this.glaces = g; this.id = id; if (this.pc) this.pc.ondatachannel = e => this.voie(e.channel); }
   async vider() { for (const m of this.glaces.splice(0)) if (m.id === this.id) await this.pc.addIceCandidate(m.c).catch(() => {}); }
+  // Position par Firebase : jamais plus de deux envois en attente, sinon un réseau lent prend de plus en plus de retard.
+  parRelais(k, d) { const t = performance.now(); if (t - this.dernierVif < VIF_RELAIS || (this.enVol || 0) > 1 && t - this.dernierVif < 2000) return; this.dernierVif = t; this.enVol = (this.enVol || 0) + 1; this.s.signal(this.uid, 'r', [k, d])?.finally(() => { this.enVol = Math.max(0, this.enVol - 1); }); }
   envoyer(k, d, vif) {
+    if (vif && this.direct && performance.now() - this.vu > 1500) this.parRelais(k, d); // liaison directe muette : on double par Firebase, le plus récent l'emporte
     if (this.direct) { const c = vif && this.vif?.readyState === 'open' ? this.vif : this.sur; if (vif && c.bufferedAmount > 8000) return; try { c.send(JSON.stringify([k, d])); return; } catch {} }
-    if (vif) { const t = performance.now(); if (t - this.dernierVif < VIF_RELAIS) return; this.dernierVif = t; }
+    if (vif) { this.parRelais(k, d); return; }
     this.s.signal(this.uid, 'r', [k, d]);
   }
   fermerPc() { clearTimeout(this.garde); const pc = this.pc; this.pc = this.sur = this.vif = null; if (pc) { pc.onconnectionstatechange = pc.onicecandidate = null; try { pc.close(); } catch {} } }
@@ -102,18 +105,19 @@ export class Salon {
   statut(uid, st) { if (this.statuts.get(uid) === st) return; const n = !this.statuts.has(uid); this.statuts.set(uid, st); if (!n || st !== 'online') this.emet('statut', uid, st); }
 
   // ---------- Messages ----------
-  signal(uid, k, d) { if (this.ferme) return; compte.D.set(compte.D.push(compte.ref(`signaux/${this.code}/${uid}`)), { de: this.moi, k, d: JSON.stringify(d) }).catch(e => console.warn('envoi', k, e?.code || e)); }
+  signal(uid, k, d) { if (this.ferme) return; return compte.D.set(compte.D.push(compte.ref(`signaux/${this.code}/${uid}`)), { de: this.moi, k, d: JSON.stringify(d) }).catch(e => console.warn('envoi', k, e?.code || e)); }
   envoyer(uid, k, d, vif = false) { this.liens.get(uid)?.envoyer(k, d, vif); }
   tous(k, d, vif = false) { for (const l of this.liens.values()) l.envoyer(k, d, vif); }
   recu(uid, k, d) {
     const l = this.liens.get(uid); if (!l || this.ferme) return; const t = performance.now(); l.vu = t; if (this.statuts.get(uid) !== 'online') this.statut(uid, 'online');
     if (k === 'ping') { l.envoyer('pong', [d, this.suisHote ? t : 0]); return; }
-    if (k === 'pong') { const r = t - d[0]; l.rtt = l.rtt ? l.rtt + (r - l.rtt) * .3 : r; if (uid === this.hote) this.cale(r, d[1] + r / 2 - t); return; }
+    if (k === 'pong') { const r = t - d[0]; const R = l.rtts ||= []; R.push(r); if (R.length > 7) R.shift(); l.rtt = [...R].sort((a, b) => a - b)[R.length >> 1]; /* médiane : un seul aller-retour lent ne compte pas */ if (uid === this.hote) this.cale(r, d[1] + r / 2 - t); return; }
     this.emet('message', uid, k, d);
   }
   // Heure commune : celle de l'hôte. On garde la mesure dont l'aller-retour a été le plus court.
-  cale(r, dec) { this.mesures.push([r, dec]); if (this.mesures.length > 20) this.mesures.shift(); this.decal = this.mesures.reduce((a, b) => b[0] < a[0] ? b : a)[1]; this.calee = true; }
-  heure() { return performance.now() + (this.suisHote ? 0 : this.decal); }
+  // Une nouvelle estimation ne fait jamais sauter l'heure : on y glisse (30 ms par seconde), sauf au tout début ou si l'écart est énorme.
+  cale(r, dec) { this.mesures.push([r, dec]); if (this.mesures.length > 40) this.mesures.shift(); this.heure(); this.but = this.mesures.reduce((a, b) => b[0] < a[0] ? b : a)[1]; if (this.mesures.length < 6 || Math.abs(this.but - this.decal) > 1500) this.decal = this.but; this.calee = true; }
+  heure() { const t = performance.now(); if (this.suisHote) return t; if (this.but !== undefined) { const m = Math.max(0, t - (this.vuH || t)) * .03, e = this.but - this.decal; this.decal += Math.max(-m, Math.min(m, e)); } this.vuH = t; return t + this.decal; }
   ping() { const t = performance.now(); for (const l of this.liens.values()) { l.envoyer('ping', t, false); const j = this.joueur(l.uid); if (t - l.vu > 9000) this.statut(l.uid, j?.en === false ? 'offline' : 'unstable'); } }
   retard(uid) { return this.liens.get(uid)?.rtt || 0; }
 

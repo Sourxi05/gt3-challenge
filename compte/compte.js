@@ -129,7 +129,7 @@ class Compte {
   // Appelé par les jeux après chaque écriture dans le navigateur.
   touche(k) {
     if (!SUIVIES.test(k) || !LS.lire('compte.proprio')) return;
-    this.marque(k, true); if (!this.moi || this.envois.has(k)) return;
+    this.marque(k, true); if (!this.moi || this.calme || this.envois.has(k)) return; // en course en ligne, la connexion est laissée à la course
     // la partie en cours change sans cesse : elle part au plus toutes les 30 secondes
     this.envois.set(k, setTimeout(() => { this.envois.delete(k); this.envoyer(k); }, k === 'bataille.partie' ? 30000 : 1500));
   }
@@ -142,8 +142,10 @@ class Compte {
       if (LS.json('compte.sales', {})[k] === n) this.marque(k, false); else this.touche(k);
     } catch (e) { console.warn('sauvegarde', k, e?.code || e); }
   }
+  // pendant une course en ligne : rien n'est envoyé, tout part à la fin
+  repos(oui) { if (this.calme === !!oui) return; this.calme = !!oui; if (!oui) this.envoyerTout(); }
   async envoyerTout(attendre) {
-    if (!this.moi || LS.lire('compte.proprio') !== this.moi.uid) return; for (const [k, t] of this.envois) { clearTimeout(t); this.envois.delete(k); }
+    if (this.calme && !attendre && !document.hidden) return; if (!this.moi || LS.lire('compte.proprio') !== this.moi.uid) return; for (const [k, t] of this.envois) { clearTimeout(t); this.envois.delete(k); }
     const p = Promise.all(this.sales().map(k => this.envoyer(k))); if (attendre) await Promise.race([p, new Promise(r => setTimeout(r, 6000))]);
   }
 
