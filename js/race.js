@@ -79,7 +79,7 @@ export class Session {
       if (c.fly?.still > 1.1) { const t = c.fly.turn; this.reset(c); if (!c.id) this.events.push({ t: 'redresse' }); continue; } this.burn(c, dt); if (c.dmg && this.dmgOf(c) === 'complet') wear(c, dt, 'complet'); this.pitControls(c); step(c, trk, dt); this.pitStep(c, dt); this.track(c, dt); if (c.imp) { if (c.dmg && !c.stop && !c.fin) for (let k = 0; k < c.imp.length; k += 4) impact(c, c.imp[k], c.imp[k + 1], c.imp[k + 2], c.imp[k + 3], this.time, this.dmgOf(c), this.rnd); c.imp = null; }
     }
     if (go && this.touch !== false) for (let a = 0; a < (this.net ? 1 : cars.length); a++) for (let b = a + 1; b < cars.length; b++) {
-      const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > CAR.len + .45 || Math.abs(A.z - B.z) > CAR.len + .45 || A.ghostT > 0 || B.ghostT > 0) continue;
+      const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > CAR.len + .45 || Math.abs(A.z - B.z) > CAR.len + .45 || A.ghostT > 0 || B.ghostT > 0 || this.net && this.deep(A, B)) continue;
       const im = collide(A, B); if (im) { if (this.net) { this.bump(B, im); this.choc(B, im); } else if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
     }
     if (this.bumped) this.grudge(); if (this.crash || this.mad) this.vendetta(dt);

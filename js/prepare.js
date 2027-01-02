@@ -7,8 +7,8 @@ const solid = o => (o.isMesh || o.isPoints || o.isLine) && o.material && o.geome
 export async function prepare({ R, world, fleet, post, cam, frame, prog }) {
   const sc = world.scene, was = new Map(), extra = [], tick = async (t, k) => { prog(t, k); await frame(); };
   const keep = o => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled]); };
-  // les carrosseries simplifiees, utilisees de loin, ne sont pas encore dans la scene
-  const seen = new Set(); fleet.v.forEach((v, i) => { for (const [L, m] of [[v.G.body, v.m], [v.G.glass, v.glass.material]]) for (const g of L) if (!seen.has(g) || !i) { seen.add(g); const o = new T.Mesh(g, m); o.userData.dyn = true; o.position.copy(v.o.position); sc.add(o); extra.push(o); } });
+  // toutes les carrosseries, celles des autres joueurs comprises (`g3`) : de pres, de loin ; elles ne sont pas encore dans la scene
+  const seen = new Set(); fleet.v.forEach((v, i) => { for (const [L, m] of [[v.g3 || v.G.body, v.m], [v.G.glass, v.glass.material]]) for (const g of L) if (!seen.has(g) || !i) { seen.add(g); const o = new T.Mesh(g, m); o.userData.dyn = true; o.position.copy(v.o.position); sc.add(o); extra.push(o); } });
   const all = []; sc.traverse(o => { keep(o); if (solid(o)) all.push(o); });
   const target = post ? post.rt : null, sh = R.shadowMap.autoUpdate, old = R.getRenderTarget(); post?.size();
   const back = () => { for (const [o, [v, f]] of was) { o.visible = v; o.frustumCulled = f; } for (const o of extra) sc.remove(o); extra.length = 0; R.setRenderTarget(old); R.shadowMap.autoUpdate = sh; };
