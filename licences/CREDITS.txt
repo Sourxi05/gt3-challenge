@@ -21,6 +21,8 @@ Mains du pilote : WebXR Input Profiles, « generic-hand », (c) 2019 Amazon, lic
   licence BSD-3-Clause (d3-celestial-BSD.txt). https://github.com/ofrohn/d3-celestial
 Voie lactée : panorama ESO/S. Brunier (eso0932a), licence CC BY 4.0, image recadrée, contraste et luminosité modifiés.
   https://www.eso.org/public/images/eso0932a/  https://creativecommons.org/licenses/by/4.0/
+Moteur des hypercars : vrais enregistrements de moteurs V8, « 128611 » par Heigh-hoo (V8 de course en piste) et « 157144 » par cr4sht3st
+  (V8 américain), freesound.org, licence CC0, d'après les versions du jeu libre Speed Dreams. Mis en boucle, accordés et mélangés.
 Polices : Saira Condensed et Saira Extra Condensed, licence SIL OFL 1.1 (Saira-OFL.txt).
 
 Pilotes, marques et voitures fictifs. Musiques originales créées pour ce jeu.

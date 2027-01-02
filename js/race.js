@@ -46,14 +46,14 @@ export class Session {
   }
   defaultOrder(start) { const r = this.rnd, a = this.cars.map(c => c.id).filter(i => i).sort((x, y) => (this.skills[y] - this.skills[x]) * .6 + (r() - .5) * .9); a.splice(start - 1, 0, 0); return a; }
   put(c, s, d, v) {
-    const p = this.trk.pos(s, d); Object.assign(c, { x: p.x, z: p.z, yaw: p.yaw, vx: v, vy: 0, r: 0, steer: 0, i: p.i, f: p.f, d, thr: 0, brk: 0, gear: 1, ax: 0, ay: 0, inPit: false, onPit: false, pu: undefined, stop: null });
+    const p = this.trk.pos(s, d); Object.assign(c, { x: p.x, z: p.z, yaw: p.yaw, vx: v, vy: 0, r: 0, steer: 0, i: p.i, f: p.f, d, thr: 0, brk: 0, gear: 1, ax: 0, ay: 0, inPit: false, onPit: false, pu: undefined, stop: null, fly: null, tilt: null });
     while (c.gear < CAR.gears.length - 1 && v > CAR.gears[c.gear] * .95) c.gear++; this.trk.locate(c, c.x, c.z); c.ls = c.s;
   }
   // changement du reglage en cours de seance
   setDamage(m) { if (m === this.dmgMode) return; this.dmgMode = m; for (const c of this.cars) { c.dmg = m === 'non' && !c.dm ? null : c.dmg || newDamage(); effects(c, this.dmgOf(c)); } }
   dmgOf(c) { return c.dm || this.dmgMode; } // un pilote enrage prend des degats complets, quel que soit le reglage
   relocate(c) { if (this.trk.pit) this.trk.pit.follow(c); else this.trk.locate(c, c.x, c.z); }
-  reset(c) { if (c.inPit) { const P = this.trk.pit, p = P.pos(c.pu, 0), u = c.pu; Object.assign(c, { x: p.x, z: p.z, yaw: p.yaw, vx: 0, vy: 0, r: 0, steer: 0, pe: 0, pu: u, gear: 1, stop: null, ghostT: 2 }); const D = this.D[c.id]; if (D) D.stuck = 0; return; } // remise en piste : arret complet, donc jamais un avantage
+  reset(c) { c.fly = c.tilt = null; if (c.inPit) { const P = this.trk.pit, p = P.pos(c.pu, 0), u = c.pu; Object.assign(c, { x: p.x, z: p.z, yaw: p.yaw, vx: 0, vy: 0, r: 0, steer: 0, pe: 0, pu: u, gear: 1, stop: null, ghostT: 2 }); const D = this.D[c.id]; if (D) D.stuck = 0; return; } // remise en piste : arret complet, donc jamais un avantage
     this.put(c, c.s, Math.max(-this.trk.wl[c.i] * .5, Math.min(this.trk.wr[c.i] * .5, c.d)), 0); c.ghostT = 2.5; const D = this.D[c.id]; if (D) { D.off = null; D.stuck = 0; D.rev = 0; D.lost = 0; c.loose = 0; }
   }
   update(dt, input) { this.acc = Math.min(this.acc + dt, .12); while (this.acc >= DT) { this.acc -= DT; this.sub(input); } }
@@ -76,11 +76,11 @@ export class Session {
         if (!go) { c.thr = c.gas || 0; c.brk = 1; c.gear = 1; } }
       if (!go) { const t = c.thr; c.brk = 1; c.thr = 0; c.vx = c.vy = c.r = 0; c.thr = t; c.rpm += ((1500 + t * 5500) - c.rpm) * .05; continue; }
       if (c.ghostT > 0) c.ghostT -= dt; c.hit *= .93;
-      this.burn(c, dt); if (c.dmg && this.dmgOf(c) === 'complet') wear(c, dt, 'complet'); this.pitControls(c); step(c, trk, dt); this.pitStep(c, dt); this.track(c, dt); if (c.imp) { if (c.dmg && !c.stop && !c.fin) for (let k = 0; k < c.imp.length; k += 4) impact(c, c.imp[k], c.imp[k + 1], c.imp[k + 2], c.imp[k + 3], this.time, this.dmgOf(c), this.rnd); c.imp = null; }
+      if (c.fly?.still > 1.1) { const t = c.fly.turn; this.reset(c); if (!c.id) this.events.push({ t: 'redresse' }); continue; } this.burn(c, dt); if (c.dmg && this.dmgOf(c) === 'complet') wear(c, dt, 'complet'); this.pitControls(c); step(c, trk, dt); this.pitStep(c, dt); this.track(c, dt); if (c.imp) { if (c.dmg && !c.stop && !c.fin) for (let k = 0; k < c.imp.length; k += 4) impact(c, c.imp[k], c.imp[k + 1], c.imp[k + 2], c.imp[k + 3], this.time, this.dmgOf(c), this.rnd); c.imp = null; }
     }
     if (go && this.touch !== false) for (let a = 0; a < (this.net ? 1 : cars.length); a++) for (let b = a + 1; b < cars.length; b++) {
       const A = cars[a], B = cars[b]; if (Math.abs(A.x - B.x) > CAR.len + .45 || Math.abs(A.z - B.z) > CAR.len + .45 || A.ghostT > 0 || B.ghostT > 0) continue;
-      const im = collide(A, B); if (im) { if (this.net) this.bump(B, im); else if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
+      const im = collide(A, B); if (im) { if (this.net) { this.bump(B, im); this.choc(B, im); } else if (im > 1.6 && !A.id && this.mode === 'course' && !A.autop && !this.auto) { this.bumped = { c: B, t: this.time, v: B.vx, d: B.d, im }; this.offence(B, im); } this.relocate(A); this.relocate(B); }
     }
     if (this.bumped) this.grudge(); if (this.crash || this.mad) this.vendetta(dt);
     if (this.tick % 12 === 0) this.rank();
