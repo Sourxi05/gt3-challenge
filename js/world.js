@@ -1,4 +1,5 @@
 // Construction de la scene 3D d'un circuit a partir des donnees reelles.
+import { oldOval } from './anneau.js';
 import * as T from '../vendor/three.module.js';
 import { canvas, tex, rnd, BRANDS } from './textures.js';
 import { KERB_W } from './track.js';
@@ -119,11 +120,11 @@ export class World {
     this.road_ = []; const seg = 160;
     const m = new T.MeshStandardMaterial({ roughness: .60, metalness: 0, normalMap: this.tx.asphaltN, normalScale: new T.Vector2(.42, .42), envMapIntensity: 1.0 });
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uAsph: { value: this.tx.asphalt }, uNoise: { value: this.tx.noise } });
+      Object.assign(s.uniforms, { uAsph: { value: this.tx.asphalt }, uNoise: { value: this.tx.noise }, uDk: { value: this.trk.id === 'monza' ? .74 : 1 } });
       s.vertexShader = 'attribute vec4 aR; attribute vec3 aS; varying vec4 vR; varying vec3 vS; varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR=aR; vS=aS; vWp=position;');
-      s.fragmentShader = 'varying vec4 vR; varying vec3 vS; varying vec3 vWp; uniform sampler2D uAsph,uNoise;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      s.fragmentShader = 'varying vec4 vR; varying vec3 vS; varying vec3 vWp; uniform sampler2D uAsph,uNoise; uniform float uDk;\n' + s.fragmentShader.replace('#include <map_fragment>', `
         vec2 p=vWp.xz; float d=vR.x, eL=d+vR.y, eR=vR.z-d, off=d-vR.w; vec3 n1=texture2D(uNoise,p*.0061).rgb,n2=texture2D(uNoise,vec2(vS.x*.013,d*.09)).rgb,n3=texture2D(uNoise,p*.11).rgb;
-        float far=smoothstep(8.,70.,length(vViewPosition)); vec3 c=mix(texture2D(uAsph,p*.42).rgb,vec3(.153),.34+.5*far)*mix(1.,texture2D(uAsph,p*.083).r*5.2,.45*(1.-.6*far)); c*=.55+.22*n1.r; float wear=smoothstep(.35,.75,n2.g), tar=smoothstep(.62,.66,texture2D(uNoise,vec2(vS.x*.021,floor(d*.5)*.37)).g)*step(.2,fract(d*.5+.1)); c*=mix(1.,.90,tar);
+        float far=smoothstep(8.,70.,length(vViewPosition)); vec3 c=mix(texture2D(uAsph,p*.42).rgb,vec3(.153),.34+.5*far)*mix(1.,texture2D(uAsph,p*.083).r*5.2,.45*(1.-.6*far)); c*=(.55+.22*n1.r)*uDk; float wear=smoothstep(.35,.75,n2.g), tar=smoothstep(.62,.66,texture2D(uNoise,vec2(vS.x*.021,floor(d*.5)*.37)).g)*step(.2,fract(d*.5+.1)); c*=mix(1.,.90,tar);
         float conc=smoothstep(.10,.16,abs(vS.z))*step(0.,d*sign(vS.z)+.4); if(conc>.01){ float jt=(1.-smoothstep(.02,.05,abs(fract(vS.x/4.2)-.5)*4.2)); c=mix(c,vec3(.33,.32,.30)*(.75+.4*n3.r)*(1.-jt*.55),conc); }
         float ln=exp(-off*off/7.)*.30+(exp(-pow((off-.78)/.42,2.))+exp(-pow((off+.78)/.42,2.)))*(.16+.42*vS.y); c*=1.-clamp(ln*(.7+.6*n2.g),0.,.72);
         c*=1.-.10*smoothstep(.55,.75,n2.r); float seam=(1.-smoothstep(.0,.05,abs(d-(vR.z-vR.y)*.5+.4))); c*=1.-seam*.28;
@@ -186,6 +187,7 @@ export class World {
       const s = 6, i = Math.round(s / t.ds), R = t.pos(s, t.wr[i] + Math.min(t.br[i], 3) + .4), L = t.pos(s, -(t.wl[i] + Math.min(t.bl[i], 3) + .4)), h = t.h[i], cx = (R.x + L.x) / 2, cz = (R.z + L.z) / 2, w = Math.hypot(R.x - L.x, R.z - L.z), yaw = Math.atan2(R.z - L.z, R.x - L.x);
       G.box(R.x, h - 1, R.z, .5, 8.2, .5, yaw, white); G.box(L.x, h - 1, L.z, .5, 8.2, .5, yaw, white); G.box(cx, h + 6.1, cz, w, 1.3, .7, yaw, dark);
       this.lamps = []; const c = t.pos(s - .45, 0), th = t.pos(s, 0).yaw; const lg = new T.CircleGeometry(.23, 18); for (let k = 0; k < 5; k++) for (let r = 0; r < 2; r++) { const m = new T.Mesh(lg, new T.MeshBasicMaterial({ color: 0x1a0505 })), p = t.pos(s - .40, (k - 2) * .72); m.position.set(p.x, h + 6.42 + r * .6, p.z); m.rotation.y = -th - Math.PI / 2; m.userData.k = k; this.scene.add(m); this.lamps.push(m); } }
+    oldOval(this, Geo);
     for (const b of t.data.bridges) { const i = b.i, A = [b.a[0], -b.a[1]], B = [b.b[0], -b.b[1]], w = Math.hypot(B[0] - A[0], B[1] - A[1]), yaw = Math.atan2(B[1] - A[1], B[0] - A[0]), h = t.h[i], cx = (A[0] + B[0]) / 2, cz = (A[1] + B[1]) / 2; G.box(cx, h + 6.2, cz, w, .7, 3.4, yaw, white); for (const o of [-1.6, 1.6]) G.box(cx - Math.sin(yaw) * o, h + 6.9, cz + Math.cos(yaw) * o, w, 1.3, .12, yaw, [.16, .27, .45]); for (const e of [A, B]) G.box(e[0], h - 3, e[1], 1.2, 9.2, 3, yaw, [.7, .7, .68]); }
     // panneaux de distance avant les gros freinages
     const pr = t.profile(t.line), bd = [canvas(256, 64)], cx = bd[0].getContext('2d'); ['150', '100', '50'].forEach((n, k) => { cx.fillStyle = '#f3f3f0'; cx.fillRect(k * 85, 0, 85, 64); cx.fillStyle = '#111'; cx.font = '900 44px Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(n, k * 85 + 42, 34); }); const BG = new Geo();

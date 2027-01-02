@@ -11,7 +11,8 @@ export const CORNERS = {
   spa: [[405, 'La Source'], [1062, 'Eau Rouge'], [1185, 'Raidillon'], [1750, 'Ligne droite de Kemmel'], [2430, 'Les Combes'], [2679, 'Malmedy'], [3006, 'Bruxelles'], [3306, 'Virage sans nom'], [3889, 'Pouhon'], [4552, 'Fagnes'], [4960, 'Campus'], [5221, 'Stavelot'], [6208, 'Blanchimont'], [6751, 'Bus Stop']],
   silverstone: [[393, 'Abbey'], [642, 'Farm'], [891, 'Village'], [1044, 'The Loop'], [1248, 'Aintree'], [1998, 'Brooklands'], [2181, 'Luffield'], [2500, 'Woodcote'], [3080, 'Copse'], [3640, 'Maggotts'], [3930, 'Becketts'], [4189, 'Chapel'], [4550, 'Hangar Straight'], [5080, 'Stowe'], [5512, 'Vale'], [5680, 'Club']],
   ricard: [[540, 'S de la Verrerie'], [1224, 'Virage de l’Hôtel'], [1434, 'Virage du Camp'], [1560, 'La Sainte-Baume'], [2400, 'Ligne droite du Mistral'], [3780, 'Courbe de Signes'], [4240, 'Double droite du Beausset'], [4701, 'Bendor'], [4960, 'Courbe du Garlaban'], [5240, 'Virage du Lac'], [5361, 'Virage du Pont']],
-  magnycours: [[260, 'Grande Courbe'], [560, 'Estoril'], [1150, 'Ligne droite du Golf'], [1683, 'Adelaide'], [2229, 'Nürburgring'], [2604, '180°'], [3199, 'Imola'], [3487, 'Château d’Eau'], [4102, 'Lycée']]
+  magnycours: [[260, 'Grande Courbe'], [560, 'Estoril'], [1150, 'Ligne droite du Golf'], [1683, 'Adelaide'], [2229, 'Nürburgring'], [2604, '180°'], [3199, 'Imola'], [3487, 'Château d’Eau'], [4102, 'Lycée']],
+  monza: [[640, 'Variante del Rettifilo'], [1180, 'Curva Biassono'], [1850, 'Variante della Roggia'], [2214, 'Lesmo 1'], [2577, 'Lesmo 2'], [3100, 'Curva del Serraglio'], [3760, 'Variante Ascari'], [4440, 'Ligne droite arrière'], [4870, 'Curva Alboreto (Parabolica)']]
 };
 
 const dec = (b64, T) => {
