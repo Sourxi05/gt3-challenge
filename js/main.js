@@ -26,8 +26,8 @@ import { NetRace } from './enligne.js';
 import { skin, randomSkin, stock, PAINTS, FINISH, PATTERNS, STICK, PARTC, RIMS, WINGS, NEONS, NEONC, GLASS, TYREC, PRESETS, rimGeo, wingGeo, thumbGeo, thumbPattern } from './garage.js';
 const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fmt = t => t ? `${t / 60 | 0}:${(t % 60).toFixed(3).padStart(6, '0')}` : '–:––.–––';
-const IDS = ['spa', 'silverstone', 'ricard', 'magnycours', 'nordschleife', 'lemans'], LAPS = [1, 3, 5, 10, 15, 20, 30, 50];
-const INFO = { spa: ['Spa-Francorchamps', 'Belgique, 7,004 km'], silverstone: ['Silverstone', 'Angleterre, 5,891 km'], ricard: ['Paul Ricard', 'Le Castellet, 5,770 km'], magnycours: ['Magny-Cours', 'Nevers, 4,411 km'], nordschleife: ['Nürburgring', 'Nordschleife, 20,832 km'], lemans: ['Le Mans', '24 Heures, 13,626 km'] }, KM = { spa: 7.004, silverstone: 5.891, ricard: 5.770, magnycours: 4.411, nordschleife: 20.832, lemans: 13.626 }, LAPT = { spa: 145, silverstone: 128, ricard: 122, magnycours: 101, nordschleife: 420, lemans: 248};
+const IDS = ['spa', 'silverstone', 'ricard', 'magnycours', 'monza', 'nordschleife', 'lemans'], LAPS = [1, 3, 5, 10, 15, 20, 30, 50];
+const INFO = { spa: ['Spa-Francorchamps', 'Belgique, 7,004 km'], silverstone: ['Silverstone', 'Angleterre, 5,891 km'], ricard: ['Paul Ricard', 'Le Castellet, 5,770 km'], magnycours: ['Magny-Cours', 'Nevers, 4,411 km'], monza: ['Monza', 'Italie, 5,793 km'], nordschleife: ['Nürburgring', 'Nordschleife, 20,832 km'], lemans: ['Le Mans', '24 Heures, 13,626 km'] }, KM = { spa: 7.004, silverstone: 5.891, ricard: 5.770, magnycours: 4.411, nordschleife: 20.832, lemans: 13.626 }, LAPT = { spa: 145, silverstone: 128, ricard: 122, magnycours: 101, nordschleife: 420, lemans: 248};
 // deux categories, une seule partie de code : chacune a sa voiture, ses records, sa campagne et son atelier. Les reglages sont communs.
 const hyp = () => CAR.cls === 'hyper', K = k => (hyp() ? 'hyper.' : 'gt3.') + k, TITRE = () => hyp() ? 'Hypercar' : 'GT3', NOMC = { gt3: 'GT3', hyper: 'Hypercar' }, clsOf = c => c === 'hyper' ? c : 'gt3';
 const LV = Object.keys(LEVELS), load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } }, save = (k, v) => { try { if (k === 'gt3.reglages') { keepAt(); if (hyp()) v = { ...v, ...at('gt3') }; } localStorage.setItem(k, JSON.stringify(v)); window.compte?.touche(k); } catch { } };
@@ -166,7 +166,7 @@ addEventListener('click', e => { const b = e.target.closest('button'); if (!b) r
   if (b.dataset.a) { if (!e.detail) act(b.dataset.a); return; } const g = b.dataset.go; if (!g) return; if (/^(start|camp[QR]|restart|resume)/.test(g)) wide(); if (GO[g]) GO[g](); else menu(g); });
 const tune = () => { const m = state === 'menu' || state === 'fin' || state === 'charge' && !S ? 'menu' : 'course'; snd.music(set.music === 'partout' || set.music === (m === 'menu' ? 'menus' : 'course') ? m : null, set.mvol); };
 function applySet() { tune(); if (ghost) ghost.on = set.ghost; $('#map').toggleAttribute('hidden', set.map === 'non'); hud.className = [set.ctl, set.manual ? '' : 'autobox', set.autoThr ? 'autothr' : '', mob || 'ontouchstart' in window ? '' : 'nokey'].join(' '); if (S) { S.setDamage(S.net ? cur.damage : set.dmg); S.setAid(S.net && cur.aide !== 'libre' ? cur.aide : set.aid, ASSIST[set.pilot]); S.cars[0].manual = set.manual; } }
-const CAMPH = { spa: 15.5, silverstone: 10.5, ricard: 13.2, magnycours: 20.4, nordschleife: 17.8, lemans: 20.3 }, NIGHTR = ['lemans']; // au Mans, la course de la campagne se court de nuit
+const CAMPH = { spa: 15.5, silverstone: 10.5, ricard: 13.2, magnycours: 20.4, monza: 14.8, nordschleife: 17.8, lemans: 20.3 }, NIGHTR = ['lemans']; // au Mans, la course de la campagne se court de nuit
 const GO = {
   gt3: () => enter('gt3'), hyper: () => enter('hyper'),
   jeux() { if (S?.net) S.quit(); location.href = './'; },

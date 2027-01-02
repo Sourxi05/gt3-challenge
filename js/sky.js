@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.js';
 import { SAFE, guard, patchPMREM } from './safe.js';
 const D = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const DAY_SECONDS = 1800; // un jour complet dure trente minutes
-const NOON = 13.5, LAT = { spa: 50.44, silverstone: 52.07, nordschleife: 50.34, lemans: 47.94, ricard: 43.25, magnycours: 46.86 };
+const NOON = 13.5, LAT = { spa: 50.44, silverstone: 52.07, nordschleife: 50.34, lemans: 47.94, ricard: 43.25, magnycours: 46.86, monza: 45.62 };
 // hauteur du soleil en degres ; la colonne 0 est la nuit et change selon le type de nuit
 const E = [-18, -10, -5, -1.5, 1, 5, 12, 25, 60];
 const TB = {

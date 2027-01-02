@@ -3,7 +3,7 @@ import { compte } from './compte.js';
 import { Salon, PLACES } from './salon.js';
 
 const NOMS = { gt3: 'GT3 Challenge', bataille: 'Champ de bataille' }, PAGES = { gt3: 'gt3.html', bataille: 'champ-de-bataille.html' };
-const PISTES = { spa: 'Spa-Francorchamps', silverstone: 'Silverstone', ricard: 'Paul Ricard', magnycours: 'Magny-Cours', nordschleife: 'Nürburgring', lemans: 'Le Mans' };
+const PISTES = { spa: 'Spa-Francorchamps', silverstone: 'Silverstone', ricard: 'Paul Ricard', magnycours: 'Magny-Cours', monza: 'Monza', nordschleife: 'Nürburgring', lemans: 'Le Mans' };
 const NAVALES = { pharaon: 'Le Pharaon du Nil', athenes: 'Athènes, maîtresse des mers', gorm: 'Le Roi du Danemark', corsaire: 'Le Corsaire du Roi' };
 const OU = { gt3: 'joue à GT3 Challenge', bataille: 'joue à Champ de bataille', accueil: 'en ligne' };
 const e = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
